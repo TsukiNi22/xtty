@@ -24,6 +24,7 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>                  // _nodiscard
     #include "../../core/snippet/broadcast.hpp" // xtty::snippet::Broadcast
+    #include "../../core/session/predict.hpp"   // xtty::session::Predictor
     #include "../../core/session/record.hpp"    // xtty::session::Tape
     #include "../../core/session/Panes.hpp"     // xtty::session::Panes
     #include "HostPanel.hpp"                    // xtty::gui::HostPanel
@@ -33,6 +34,7 @@ File Description:
     #include <QKeyEvent>                        // QKeyEvent
     #include <optional>                         // std::optional
     #include <cstddef>                          // std::size_t
+    #include <QTimer>                           // QTimer
     #include <memory>                           // std::unique_ptr
     #include <string>                           // std::string
     #include <map>                              // std::map
@@ -56,6 +58,8 @@ class MainWindow: public QMainWindow {
         xtty::layout::PaneId _searched = 0; // where it was found
         std::map<xtty::layout::PaneId, std::unique_ptr<xtty::session::Tape>> _tapes; // the panes recorded
         xtty::snippet::Broadcast _broadcast; // typed in several panes
+        std::map<xtty::layout::PaneId, xtty::session::Predictor> _predictors; // local echo of the durable panes
+        QTimer* _echo = nullptr; // runs while a guess waits for its echo
         // ---------- Pre-Function -------- //
         _nodiscard x::ui::TerminalWidget* create_(const xtty::host::Host& host, const xtty::layout::PaneId pane, const xtty::ssh::SshOptions& options = {});
         void split_(const Qt::Orientation orientation);
@@ -66,6 +70,8 @@ class MainWindow: public QMainWindow {
         void labels_(void);
         void broadcast_(void);
         void record_(void);
+        void guess_(const xtty::layout::PaneId pane, const QEvent& event);
+        void overlay_(const xtty::layout::PaneId pane);
         _nodiscard bool mirror_(const xtty::layout::PaneId pane, const QKeyEvent& key);
         void mirrorText_(const xtty::layout::PaneId pane, const std::string& text);
         void focusPane_(const xtty::layout::PaneId pane);
@@ -76,7 +82,7 @@ class MainWindow: public QMainWindow {
     protected:
         // ---------- Pre-Function -------- //
         void closeEvent(QCloseEvent* event) override;
-        bool eventFilter(QObject* watched, QEvent* event) override; // the keys typed in several panes
+        bool eventFilter(QObject* watched, QEvent* event) override; // the keys typed: local echo, several panes
     public:
         // ---------- Pre-Function -------- //
         // In a new tab

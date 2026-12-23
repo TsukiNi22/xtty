@@ -32,6 +32,7 @@ File Description:
 #include <memory>
 #include <string>
 #include <vector>
+#include <span>
 
 namespace xtty::tty { // namespace start
 
@@ -99,6 +100,7 @@ void App::close_(const xtty::layout::PaneId pane)
     (void)this->_workspace.close(pane);
     this->_scroll.erase(pane);
     this->_tapes.erase(pane);
+    this->_predictors.erase(pane);
     this->_broadcast.remove(pane);
     if (this->_workspace.count() == 0) this->pick_(std::nullopt);
 }
@@ -114,6 +116,7 @@ void App::reconnect_(void)
         this->_scroll.erase(pane);
         // The recording was of the connection that ended
         this->_tapes.erase(pane);
+        this->_predictors.erase(pane);
     } catch (const std::exception& error) {
         this->report_(error.what());
     }
@@ -232,10 +235,19 @@ void App::send_(const x::term::Event& event)
         std::string bytes;
 
         if (!running(target)) continue;
+        xtty::session::Predictor* predictor = nullptr;
+
+        if (xtty::session::durable(*target))
+            predictor = &this->_predictors.try_emplace(pane, xtty::session::prediction_of(this->_context.settings().prediction)).first->second;
         // Each program asked for its own encoding of the keys
         target->session->inspect([&](const x::term::Vt& screen) {
-            if (const x::term::Key* key = std::get_if<x::term::Key>(&event)) bytes = x::term::encode_key(*key, screen.modes());
-            else if (const x::term::Paste* paste = std::get_if<x::term::Paste>(&event)) bytes = x::term::encode_paste(paste->text, screen.modes());
+            if (const x::term::Key* key = std::get_if<x::term::Key>(&event)) {
+                bytes = x::term::encode_key(*key, screen.modes());
+                if (predictor != nullptr) predictor->typed(bytes, screen, std::chrono::steady_clock::now());
+            } else if (const x::term::Paste* paste = std::get_if<x::term::Paste>(&event)) {
+                bytes = x::term::encode_paste(paste->text, screen.modes());
+                if (predictor != nullptr) predictor->reset();
+            }
         });
         if (bytes.empty()) continue;
         this->_scroll.erase(pane);
@@ -398,6 +410,10 @@ void App::drawPanes_(x::term::Grid& grid, std::optional<x::term::Point>& cursor)
         found->session->inspect([&](const x::term::Vt& screen) {
             at = xtty::tty::draw_pane(grid, place.area, screen, scroll);
             if (this->_match.has_value() && place.pane == this->_searched) this->drawMatch_(grid, place.area, screen, scroll);
+
+            const auto it = this->_predictors.find(place.pane);
+
+            if (it != this->_predictors.end() && scroll == 0) this->predict_(grid, place.area, screen, it->second, at);
         });
         if (place.pane == tab->focused()) {
             focused = place.area;
@@ -415,6 +431,22 @@ void App::drawPanes_(x::term::Grid& grid, std::optional<x::term::Point>& cursor)
     }
 }
 
+void App::predict_(x::term::Grid& grid, const x::term::Rect& area, const x::term::Vt& screen, xtty::session::Predictor& predictor, std::optional<x::term::Point>& cursor)
+{
+    predictor.update(screen, std::chrono::steady_clock::now());
+
+    const std::span<const xtty::session::Guess> guesses = predictor.shown();
+
+    for (const xtty::session::Guess& guess: guesses)
+        if (guess.at.x < area.w && guess.at.y < area.h)
+            grid.put(area.x + guess.at.x, area.y + guess.at.y, guess.ch, screen.screen().at(guess.at.x, guess.at.y).style.with(x::term::Attribute::Underline));
+    if (guesses.empty()) return;
+
+    const x::term::Point next = predictor.cursor().value_or(screen.cursor().at);
+
+    if (next.x < area.w && next.y < area.h) cursor = x::term::Point{area.x + next.x, area.y + next.y};
+}
+
 // What the user has to know about a pane, "" when nothing
 std::string App::note_(const xtty::layout::PaneId pane, const xtty::session::Pane& found, const std::size_t scroll) const
 {
@@ -422,8 +454,7 @@ std::string App::note_(const xtty::layout::PaneId pane, const xtty::session::Pan
 
     if (code.has_value()) return this->_texts.get("pane.ended", {{"code", std::to_string(*code)}});
 
-    const bool kept = found.host.transport == xtty::host::Transport::Direct || found.host.persist == xtty::host::Persist::Auto;
-    const int viewers = kept ? this->_context.viewers().count(xtty::session::viewer_key(found.host, found.options.session)) : 0;
+    const int viewers = xtty::session::durable(found) ? this->_context.viewers().count(xtty::session::viewer_key(found.host, found.options.session)) : 0;
     std::vector<std::string> notes;
     std::string note;
 
@@ -469,6 +500,9 @@ void App::tick(void)
 
     for (auto &[_, tape]: this->_tapes)
         tape->pull();
+    // A guess nothing answers has to leave the screen
+    if (std::ranges::any_of(this->_predictors, [](const std::pair<const xtty::layout::PaneId, xtty::session::Predictor>& pane) {return pane.second.pending();}))
+        this->_loop.redraw();
     for (const auto &[id, pane]: this->_panes.all())
         if (pane.session && pane.session->exitCode() == 0) ended.push_back(id);
     for (const xtty::layout::PaneId id: ended)

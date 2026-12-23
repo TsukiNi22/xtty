@@ -36,6 +36,7 @@
         fit = new FitAddon.FitAddon();
         term.loadAddon(fit);
         term.open(x.$("#screen"));
+        app.predictOn(term);
         term.onData(data => app.type(data));
         term.onBinary(data => app.sendBytes(Uint8Array.from(data, c => c.charCodeAt(0))));
         term.onResize(size => app.send({t: "resize", cols: size.cols, rows: size.rows}));
@@ -61,6 +62,7 @@
     app.resetTerminal = function () {
         if (!term) create();
         term.reset();
+        app.unguess();
         term.options.disableStdin = app.readOnly;
     };
 
@@ -82,10 +84,15 @@
     /* What the keyboard or the keys bar types, after the armed modifiers */
     app.type = function (data) {
         if (app.readOnly) return;
-        app.sendBytes(encoder.encode(app.modified ? app.modified(data) : data));
+        const typed = app.modified ? app.modified(data) : data;
+
+        app.guess(typed);
+        app.sendBytes(encoder.encode(typed));
     };
 
     app.paste = function (text) {
-        if (term && text && !app.readOnly) term.paste(text);
+        if (!term || !text || app.readOnly) return;
+        app.unguess();
+        term.paste(text);
     };
 })(window.xtty);

@@ -52,3 +52,9 @@ What needs a real terminal, screen or server. Use a server of your own.
 2. `xtty record demo`, detach, run a command, attach, `xtty record stop demo`; `asciinema play` reads the file.
 3. `xtty status`: a running host is up, a stopped one down; the button of the host panel says the same.
 4. `xtty host add nas admin@<address> --mac <mac>`, suspend it, `xtty wake nas`.
+
+## Predictive echo and Windows
+1. `xtty connect` a direct host behind a slow link (`tc netem delay 200ms` on a test machine): typed text appears at once, underlined, then plain; same in `xtty -g` and in the page.
+2. There, `read -s secret` and a `sudo` prompt: nothing typed is ever drawn. `vim`: no guess.
+3. `echo.prediction = never` in the settings: nothing is guessed.
+4. Windows (cross build): `xtty`, a local shell, `connect` with the OpenSSH of Windows, `daemon run` then `attach`, `vault create`, `xtty -g`.

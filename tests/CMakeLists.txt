@@ -36,6 +36,7 @@ set(SRC
     core/session/record.cpp
     core/session/audit.cpp
     core/session/viewers.cpp
+    core/session/predict.cpp
     core/session/DaemonPty.cpp
     core/notify/NoticeReader.cpp
     core/direct/DirectLink.cpp

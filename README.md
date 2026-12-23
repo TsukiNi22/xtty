@@ -9,7 +9,7 @@ SSH client and terminal sessions that survive disconnects, for desktop, web and 
 Planned:
 
 - **SSH:** any server, your `~/.ssh` keys and config
-- **Durable sessions:** detach, lose the network, resume
+- **Durable sessions:** detach, lose the network, resume, type ahead of a slow link
 - **Work:** tabs, splits, SFTP, tunnels, snippets
 - **Sharing:** watch or take over a session, audit log
 - **Several hosts:** type once into many panes, see which answer, wake them

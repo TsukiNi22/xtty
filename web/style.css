@@ -27,3 +27,5 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .keybar { display: flex; flex-wrap: nowrap; gap: 4px; padding: 6px; overflow-x: auto; border-top: 1px solid var(--border); background: var(--surface); flex: none; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 .key { flex: none; min-width: 2.8rem; min-height: 2.6rem; padding: 0 var(--gap-s); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-head); color: var(--text); font: inherit; font-family: var(--mono); touch-action: manipulation; user-select: none; }
 .key[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.guesses { position: absolute; inset: 0; pointer-events: none; z-index: 5; } /* typed, not echoed yet */
+.guesses span { position: absolute; background: var(--terminal-bg); color: var(--terminal-fg); text-decoration: underline; white-space: pre; }

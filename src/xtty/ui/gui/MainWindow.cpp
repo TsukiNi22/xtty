@@ -24,6 +24,7 @@ File Description:
 #include <x/ui/widgets/keyboard.hpp>
 #include <x/ui/widgets/basics.hpp>
 #include <x/ui/theme/Theme.hpp>
+#include <x/term/vt/encode.hpp>
 #include <QInputMethodEvent>
 #include <QInputDialog>
 #include <QApplication>
@@ -40,8 +41,11 @@ File Description:
 #include <QTimer>
 #include <string>
 #include <vector>
+#include <chrono>
 
 namespace xtty::gui { // namespace start
+
+static constexpr int ECHO = 20; // ms, between two looks for an echo
 
 static bool running(const xtty::session::Pane* pane)
 {
@@ -96,6 +100,19 @@ MainWindow::MainWindow(xtty::context::Context& context, const x::design::Texts& 
     QObject::connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* now) {
         for (const auto &[pane, widget]: this->_widgets)
             if (widget == now) this->_focused = pane;
+    });
+
+    this->_echo = new QTimer(this);
+    this->_echo->setInterval(ECHO);
+    // Removes each guess as its echo comes, stops when none is left
+    QObject::connect(this->_echo, &QTimer::timeout, this, [this](void) {
+        bool waiting = false;
+
+        for (const auto &[pane, predictor]: this->_predictors) {
+            this->overlay_(pane);
+            waiting = waiting || predictor.pending();
+        }
+        if (!waiting) this->_echo->stop();
     });
 
     QTimer* timer = new QTimer(this);
@@ -277,12 +294,56 @@ void MainWindow::mirrorText_(const xtty::layout::PaneId pane, const std::string&
     }
 }
 
+void MainWindow::guess_(const xtty::layout::PaneId pane, const QEvent& event)
+{
+    const xtty::session::Pane* found = this->_panes.find(pane);
+
+    if (!running(found) || !xtty::session::durable(*found)) return;
+
+    xtty::session::Predictor& predictor = this->_predictors.try_emplace(pane, xtty::session::prediction_of(this->_context.settings().prediction)).first->second;
+
+    found->session->inspect([&](const x::term::Vt& screen) {
+        std::string bytes;
+
+        if (event.type() == QEvent::InputMethod) {
+            bytes = static_cast<const QInputMethodEvent&>(event).commitString().toStdString();
+        } else if (const std::optional<x::term::Key> typed = x::ui::to_term_key(static_cast<const QKeyEvent&>(event))) {
+            bytes = x::term::encode_key(*typed, screen.modes());
+        }
+        predictor.typed(bytes, screen, std::chrono::steady_clock::now());
+    });
+    this->overlay_(pane);
+}
+
+void MainWindow::overlay_(const xtty::layout::PaneId pane)
+{
+    const xtty::session::Pane* found = this->_panes.find(pane);
+    const auto it = this->_widgets.find(pane);
+    const auto predicted = this->_predictors.find(pane);
+    std::vector<std::pair<x::term::Point, char32_t>> cells;
+    std::optional<x::term::Point> cursor;
+
+    if (!running(found) || it == this->_widgets.end() || predicted == this->_predictors.end()) return;
+    found->session->inspect([&](const x::term::Vt& screen) {
+        predicted->second.update(screen, std::chrono::steady_clock::now());
+    });
+    for (const xtty::session::Guess& guess: predicted->second.shown())
+        cells.emplace_back(guess.at, guess.ch);
+    if (!cells.empty()) cursor = predicted->second.cursor();
+    // Drawn underlined over the screen, until the next call (libx-needs: TerminalWidget::setOverlay)
+    it->second->setOverlay(std::move(cells), cursor);
+    if (predicted->second.pending() && !this->_echo->isActive()) this->_echo->start();
+}
+
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
-    if (!this->_broadcast.on() || (event->type() != QEvent::KeyPress && event->type() != QEvent::InputMethod))
+    if (event->type() != QEvent::KeyPress && event->type() != QEvent::InputMethod)
         return QMainWindow::eventFilter(watched, event);
     for (const auto &[pane, widget]: this->_widgets) {
-        if (widget != watched || std::ranges::find(this->_broadcast.targets(), pane) == this->_broadcast.targets().end()) continue;
+        if (widget != watched) continue;
+        for (const xtty::layout::PaneId target: this->_broadcast.route(pane))
+            this->guess_(target, *event);
+        if (!this->_broadcast.on() || std::ranges::find(this->_broadcast.targets(), pane) == this->_broadcast.targets().end()) break;
         if (event->type() == QEvent::KeyPress)
             return this->mirror_(pane, *static_cast<const QKeyEvent*>(event));
         // A composed character (dead keys, input methods); the preview stays in this pane
@@ -366,6 +427,7 @@ void MainWindow::close_(const xtty::layout::PaneId pane)
     widget->removeEventFilter(this);
     widget->unfollow();
     this->_tapes.erase(pane);
+    this->_predictors.erase(pane);
     this->_broadcast.remove(pane);
     (void)this->_panes.close(pane);
     this->_widgets.erase(it);
@@ -405,6 +467,8 @@ void MainWindow::reconnect_(void)
     try {
         // The recording was of the connection that ended
         this->_tapes.erase(this->_focused);
+        this->_predictors.erase(this->_focused);
+        it->second->setOverlay({}, std::nullopt);
         it->second->unfollow();
         it->second->clear();
         it->second->follow(this->_panes.reopen(this->_focused, it->second->vt().size()));

@@ -25,6 +25,7 @@ File Description:
     #include <utils/utils.hpp>                  // _nodiscard
     #include "../../core/snippet/broadcast.hpp" // xtty::snippet::Broadcast
     #include "../../core/layout/Workspace.hpp"  // xtty::layout::Workspace
+    #include "../../core/session/predict.hpp"   // xtty::session::Predictor
     #include "../../core/session/record.hpp"    // xtty::session::Tape
     #include "../../core/session/Panes.hpp"     // xtty::session::Panes
     #include "SnippetPicker.hpp"                // xtty::tty::SnippetPicker
@@ -54,6 +55,7 @@ class App {
         xtty::tty::HostPicker _picker;
         std::map<xtty::layout::PaneId, std::size_t> _scroll; // rows of history shown
         std::map<xtty::layout::PaneId, std::unique_ptr<xtty::session::Tape>> _tapes; // the panes recorded
+        std::map<xtty::layout::PaneId, xtty::session::Predictor> _predictors; // local echo of the durable panes
         xtty::snippet::Broadcast _broadcast; // typed in several panes
         std::unique_ptr<xtty::tty::FileBrowser> _files; // shown while set
         std::unique_ptr<xtty::tty::SnippetPicker> _snippets; // shown while set
@@ -89,6 +91,7 @@ class App {
         void openTunnel_(void);
         void broadcast_(void);
         void record_(void);
+        void predict_(x::term::Grid& grid, const x::term::Rect& area, const x::term::Vt& screen, xtty::session::Predictor& predictor, std::optional<x::term::Point>& cursor);
         _nodiscard std::string note_(const xtty::layout::PaneId pane, const xtty::session::Pane& found, const std::size_t scroll) const;
         // ------------ Function ---------- //
         inline void insert_(void) {this->_snippets = std::make_unique<xtty::tty::SnippetPicker>(this->_context.snippets(), this->_texts);};

@@ -13,7 +13,7 @@ set(TARGET xtty)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++)
 endif()
-project(${TARGET} VERSION 0.5.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.6.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -105,6 +105,7 @@ set(SRC_CORE
     src/xtty/core/session/share.cpp
     src/xtty/core/session/audit.cpp
     src/xtty/core/session/viewers.cpp
+    src/xtty/core/session/predict.cpp
 
     ## Vault
     src/xtty/core/vault/Vault.cpp

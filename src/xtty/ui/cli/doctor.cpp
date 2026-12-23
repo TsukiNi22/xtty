@@ -55,7 +55,15 @@ int doctor_command(xtty::context::Context& context, const xtty::cli::Request& re
         return x::app::CheckResult{x::app::Health::Failure, "no pseudo-terminal", ""};
     });
     doctor.add("ssh agent", []() {
-        if (std::getenv("SSH_AUTH_SOCK")) return x::app::CheckResult{x::app::Health::Ok, "running", ""};
+        #if defined(_WIN32)
+            // The agent of the OpenSSH of Windows listens on a named pipe, no variable points to it
+            std::error_code error;
+            const bool running = std::filesystem::exists(R"(\\.\pipe\openssh-ssh-agent)", error);
+        #else
+            const bool running = std::getenv("SSH_AUTH_SOCK") != nullptr;
+        #endif
+
+        if (running) return x::app::CheckResult{x::app::Health::Ok, "running", ""};
         return x::app::CheckResult{x::app::Health::Warning, "none", "start ssh-agent to type a passphrase once"};
     });
     doctor.add("hosts", [&context]() {

@@ -40,6 +40,11 @@ struct Pane {
 };
 
 //----------------------------------------------------------------//
+/* FUNCTION */
+// A session of a daemon, here or far: it outlives the pane and its link may be slow
+_nodiscard inline bool durable(const xtty::session::Pane& pane) {return pane.host.transport == xtty::host::Transport::Direct || pane.host.persist == xtty::host::Persist::Auto;};
+
+//----------------------------------------------------------------//
 /* CLASS */
 class Panes {
     private:
