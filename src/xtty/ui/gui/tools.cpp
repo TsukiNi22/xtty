@@ -26,7 +26,6 @@ File Description:
 #include <x/term/vt/encode.hpp>
 #include <QInputDialog>
 #include <QStringList>
-#include <QScrollBar>
 #include <algorithm>
 #include <QLineEdit>
 #include <optional>
@@ -109,8 +108,7 @@ void MainWindow::search_(void)
         x::ui::show_toast(this, QString::fromStdString(this->_texts.get("search.none", {{"query", query}})));
         return;
     }
-    it->second->verticalScrollBar()->setValue(static_cast<int>(screen.history() - xtty::history::scroll_to(screen, *this->_match)));
-    x::ui::show_toast(this, QString::fromStdString(xtty::history::row_text(screen, *this->_match)));
+    it->second->reveal(*this->_match); // marked until the next key
 }
 
 void MainWindow::tunnel_(void)

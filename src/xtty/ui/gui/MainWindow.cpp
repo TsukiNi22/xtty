@@ -25,13 +25,11 @@ File Description:
 #include <x/ui/widgets/basics.hpp>
 #include <x/ui/theme/Theme.hpp>
 #include <x/term/vt/encode.hpp>
-#include <QInputMethodEvent>
 #include <QInputDialog>
 #include <QApplication>
 #include <QMessageBox>
 #include <QStringList>
 #include <QCloseEvent>
-#include <QClipboard>
 #include <QLineEdit>
 #include <QShortcut>
 #include <QSplitter>
@@ -167,7 +165,7 @@ x::ui::TerminalWidget* MainWindow::create_(const xtty::host::Host& host, const x
         widget->setPointSize(this->_context.settings().fontSize);
         widget->setLanguage(this->_texts.language());
         widget->onTitle([this](const QString&) {this->labels_();});
-        widget->installEventFilter(this);
+        widget->onTyped([this, pane](const x::ui::Typed& typed) {this->typed_(pane, typed);});
         widget->follow(session);
         this->_widgets[pane] = widget;
         return widget;
@@ -257,44 +255,27 @@ void MainWindow::record_(void)
     this->labels_();
 }
 
-// Every target gets the key encoded for its own program; false: this key stays for the widget
-bool MainWindow::mirror_(const xtty::layout::PaneId pane, const QKeyEvent& key)
+// The terminal of the pane has sent it: the other targets get it encoded for their own program
+void MainWindow::typed_(const xtty::layout::PaneId pane, const x::ui::Typed& typed)
 {
-    const bool shift = key.modifiers() & Qt::ShiftModifier;
-    const bool ctrl = key.modifiers() & Qt::ControlModifier;
-
-    // History, copy and the ways out concern this pane alone
-    if (shift && (key.key() == Qt::Key_PageUp || key.key() == Qt::Key_PageDown)) return false;
-    if (ctrl && (key.key() == Qt::Key_Tab || key.key() == Qt::Key_Backtab || (shift && key.key() == Qt::Key_C))) return false;
-
-    const bool pasted = (ctrl && shift && key.key() == Qt::Key_V) || (shift && key.key() == Qt::Key_Insert);
-    const std::optional<x::term::Key> typed = x::ui::to_term_key(key);
-    if (!pasted && !typed.has_value()) return false;
-
-    const std::string text = pasted ? QApplication::clipboard()->text().toStdString() : std::string();
     for (const xtty::layout::PaneId target: this->_broadcast.route(pane)) {
         const xtty::session::Pane* state = this->_panes.find(target);
-        std::string bytes;
+        std::string bytes = typed.bytes;
 
         if (!running(state)) continue;
-        state->session->inspect([&](const x::term::Vt& screen) {
-            bytes = pasted ? x::term::encode_paste(text, screen.modes()) : x::term::encode_key(*typed, screen.modes());
-        });
-        if (!bytes.empty()) state->session->write(bytes);
-    }
-    return true;
-}
-
-void MainWindow::mirrorText_(const xtty::layout::PaneId pane, const std::string& text)
-{
-    for (const xtty::layout::PaneId target: this->_broadcast.route(pane)) {
-        const xtty::session::Pane* state = this->_panes.find(target);
-
-        if (running(state)) state->session->write(text);
+        if (target != pane) {
+            state->session->inspect([&](const x::term::Vt& screen) {
+                if (typed.key.has_value()) bytes = x::term::encode_key(*typed.key, screen.modes());
+                else bytes = typed.pasted ? x::term::encode_paste(typed.text, screen.modes()) : typed.text;
+            });
+        }
+        // The others are guessed before they are written, from a screen without the echo (this pane has just sent)
+        this->guess_(target, bytes);
+        if (target != pane && !bytes.empty()) state->session->write(bytes);
     }
 }
 
-void MainWindow::guess_(const xtty::layout::PaneId pane, const QEvent& event)
+void MainWindow::guess_(const xtty::layout::PaneId pane, const std::string& bytes)
 {
     const xtty::session::Pane* found = this->_panes.find(pane);
 
@@ -303,13 +284,6 @@ void MainWindow::guess_(const xtty::layout::PaneId pane, const QEvent& event)
     xtty::session::Predictor& predictor = this->_predictors.try_emplace(pane, xtty::session::prediction_of(this->_context.settings().prediction)).first->second;
 
     found->session->inspect([&](const x::term::Vt& screen) {
-        std::string bytes;
-
-        if (event.type() == QEvent::InputMethod) {
-            bytes = static_cast<const QInputMethodEvent&>(event).commitString().toStdString();
-        } else if (const std::optional<x::term::Key> typed = x::ui::to_term_key(static_cast<const QKeyEvent&>(event))) {
-            bytes = x::term::encode_key(*typed, screen.modes());
-        }
         predictor.typed(bytes, screen, std::chrono::steady_clock::now());
     });
     this->overlay_(pane);
@@ -330,29 +304,9 @@ void MainWindow::overlay_(const xtty::layout::PaneId pane)
     for (const xtty::session::Guess& guess: predicted->second.shown())
         cells.emplace_back(guess.at, guess.ch);
     if (!cells.empty()) cursor = predicted->second.cursor();
-    // Drawn underlined over the screen, until the next call (libx-needs: TerminalWidget::setOverlay)
+    // Drawn underlined over the screen, until the next call
     it->second->setOverlay(std::move(cells), cursor);
     if (predicted->second.pending() && !this->_echo->isActive()) this->_echo->start();
-}
-
-bool MainWindow::eventFilter(QObject* watched, QEvent* event)
-{
-    if (event->type() != QEvent::KeyPress && event->type() != QEvent::InputMethod)
-        return QMainWindow::eventFilter(watched, event);
-    for (const auto &[pane, widget]: this->_widgets) {
-        if (widget != watched) continue;
-        for (const xtty::layout::PaneId target: this->_broadcast.route(pane))
-            this->guess_(target, *event);
-        if (!this->_broadcast.on() || std::ranges::find(this->_broadcast.targets(), pane) == this->_broadcast.targets().end()) break;
-        if (event->type() == QEvent::KeyPress)
-            return this->mirror_(pane, *static_cast<const QKeyEvent*>(event));
-        // A composed character (dead keys, input methods); the preview stays in this pane
-        const std::string text = static_cast<const QInputMethodEvent*>(event)->commitString().toStdString();
-        if (text.empty()) break;
-        this->mirrorText_(pane, text);
-        return true;
-    }
-    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::focusPane_(const xtty::layout::PaneId pane)
@@ -424,7 +378,6 @@ void MainWindow::close_(const xtty::layout::PaneId pane)
     x::ui::TerminalWidget* widget = it->second;
     QSplitter* parent = this->_tabs->indexOf(widget) >= 0 ? nullptr : qobject_cast<QSplitter*>(widget->parentWidget());
 
-    widget->removeEventFilter(this);
     widget->unfollow();
     this->_tapes.erase(pane);
     this->_predictors.erase(pane);

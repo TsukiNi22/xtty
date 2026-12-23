@@ -31,7 +31,6 @@ File Description:
     #include <x/ui/terminal/TerminalWidget.hpp> // x::ui::TerminalWidget
     #include <QMainWindow>                      // QMainWindow
     #include <QTabWidget>                       // QTabWidget
-    #include <QKeyEvent>                        // QKeyEvent
     #include <optional>                         // std::optional
     #include <cstddef>                          // std::size_t
     #include <QTimer>                           // QTimer
@@ -70,10 +69,9 @@ class MainWindow: public QMainWindow {
         void labels_(void);
         void broadcast_(void);
         void record_(void);
-        void guess_(const xtty::layout::PaneId pane, const QEvent& event);
+        void typed_(const xtty::layout::PaneId pane, const x::ui::Typed& typed); // several panes, local echo
+        void guess_(const xtty::layout::PaneId pane, const std::string& bytes);
         void overlay_(const xtty::layout::PaneId pane);
-        _nodiscard bool mirror_(const xtty::layout::PaneId pane, const QKeyEvent& key);
-        void mirrorText_(const xtty::layout::PaneId pane, const std::string& text);
         void focusPane_(const xtty::layout::PaneId pane);
         void files_(void);
         void insert_(void);
@@ -82,7 +80,6 @@ class MainWindow: public QMainWindow {
     protected:
         // ---------- Pre-Function -------- //
         void closeEvent(QCloseEvent* event) override;
-        bool eventFilter(QObject* watched, QEvent* event) override; // the keys typed: local echo, several panes
     public:
         // ---------- Pre-Function -------- //
         // In a new tab
