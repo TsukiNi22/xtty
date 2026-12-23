@@ -164,6 +164,13 @@
         }
     }
 
+    /* A code the host already has no use for (guest, connected device) changes nothing */
+    function paired(code) {
+        if (app.share || app.ready) return;
+        x.$("#codeInput").value = String(code || "");
+        app.connect();
+    }
+
     function lost() {
         const delay = DELAYS[Math.min(attempts, DELAYS.length - 1)];
 
@@ -265,17 +272,13 @@
         x.$("#fpText").textContent = info.fingerprint || "";
         x.$("#fpBox").hidden = !info.fingerprint;
 
-        /* The application opens the page with the code of the scanned link: used once, then out of the address */
-        const code = new URLSearchParams(location.search).get("code");
-
-        if (code) {
-            x.$("#codeInput").value = code;
-            history.replaceState(null, "", location.pathname);
-        }
         x.$("#forgetBtn").hidden = !device();
         /* A link to one session: the token stays in the address, after the '#' which is never sent to a server */
         app.share = new URLSearchParams(location.hash.slice(1)).get("share") || "";
         x.$("#backBtn").hidden = Boolean(app.share);
-        if (app.share || code || device()) app.connect();
+        /* The application gives the code of the scanned link to the page, never through the address */
+        window.addEventListener("x-pairing-code", event => paired(event.detail));
+        if (window.xPairingCode) paired(window.xPairingCode);
+        else if (app.share || device()) app.connect();
     };
 })(window.xtty);
