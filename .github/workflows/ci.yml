@@ -1,0 +1,101 @@
+name: CI/CD
+
+# Built on the reusable workflows of libx
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  decide:
+    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.6.0
+
+  lint:
+    needs: decide
+    if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
+    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.6.0
+    with:
+      exclude: build,web/vendor
+
+  tests:
+    needs: decide
+    if: needs.decide.outputs.ignore == 'false'
+    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.6.0
+    with:
+      dependencies: libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel openssl-devel gtest-devel openssh-clients python3
+      windows: false
+
+  packages:
+    needs: [decide, tests]
+    if: needs.decide.outputs.build == 'true'
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.6.0
+    with:
+      stable: ${{ needs.decide.outputs.stable }}
+      stable-option: XTTY_STABLE_RELEASE
+      dependencies: libx libx-ui-dev json-devel openssl-devel python3
+      packages: xtty
+      mingw-packages: mingw64-xtty
+      mingw-dependencies: mingw64-libx mingw64-openssl mingw64-qt6-qtbase python3
+      windows-bundle: xtty.exe build/xtty-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md
+    secrets: inherit
+
+  # Signed with the key of the repository: without it no APK is built, an update signed by another key is refused
+  android:
+    needs: [decide, packages]
+    if: needs.decide.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE: ${{ secrets.XTTY_ANDROID_KEYSTORE }}
+      X_KEYSTORE_PASS: ${{ secrets.XTTY_ANDROID_KEYSTORE_PASS }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the build number of the version is the number of commits
+
+      - name: Checkout the Android shell of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.6.0
+          path: .libx
+
+      - name: Build the application
+        id: build
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning title=Android::secret XTTY_ANDROID_KEYSTORE missing: no APK"
+            exit 0
+          fi
+          trap 'rm -f android/release.jks' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > android/release.jks
+          bash .libx/android/shell/build_apk.sh android/app.conf build/apk
+          mkdir -p build/assets
+          cp build/apk/xtty.apk build/assets/
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the application
+        if: steps.build.outputs.built == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: compiled-packages-android
+          path: build/assets/xtty.apk
+          retention-days: 1
+
+  release:
+    needs: [packages, android]
+    if: github.ref_type == 'tag'
+    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.6.0
+    secrets:
+      XSUITE_UPDATE_KEY: ${{ secrets.XSUITE_UPDATE_KEY }}
+
+  docs:
+    needs: decide
+    if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
+    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.6.0
+    with:
+      exclude: dev

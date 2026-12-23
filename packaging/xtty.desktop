@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=xtty
+GenericName=Terminal and SSH client
+GenericName[fr]=Terminal et client SSH
+Comment=Terminal sessions that survive disconnects
+Comment[fr]=Des sessions de terminal qui survivent aux coupures
+Exec=xtty -g
+Icon=xtty
+Terminal=false
+Categories=System;TerminalEmulator;Network;
+Keywords=ssh;sftp;terminal;session;tunnel;
+StartupNotify=true

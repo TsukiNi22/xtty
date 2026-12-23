@@ -25,6 +25,7 @@ __pycache__
 ## Packages (CPack)
 *.rpm
 *.deb
+*.pkg.tar.zst
 _CPack_Packages/
 
 ## Android

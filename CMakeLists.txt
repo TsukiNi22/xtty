@@ -14,6 +14,9 @@ if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++)
 endif()
 project(${TARGET} VERSION 0.6.0 LANGUAGES CXX)
+if(WIN32)
+    enable_language(RC)
+endif()
 
 # =========================
 # Options
@@ -186,6 +189,9 @@ endif()
 
 add_executable(${TARGET} src/xtty/main.cpp)
 target_link_libraries(${TARGET} PRIVATE ${TARGET}_front)
+if(WIN32)
+    target_sources(${TARGET} PRIVATE cmake/windows/xtty.rc) # application manifest: UTF-8
+endif()
 
 # =========================
 # Tests
@@ -218,3 +224,68 @@ endforeach()
 include(GNUInstallDirs)
 install(TARGETS ${TARGET} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${TARGET})
+if(TARGET x::ui AND NOT WIN32)
+    install(FILES packaging/${TARGET}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES web/icon.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME ${TARGET}.svg)
+endif()
+
+## Completions, written by the program itself (not when it is cross compiled)
+if(NOT CMAKE_CROSSCOMPILING)
+    set(XTTY_COMPLETIONS ${CMAKE_BINARY_DIR}/completions)
+    add_custom_command(
+        OUTPUT ${XTTY_COMPLETIONS}/${TARGET}.bash ${XTTY_COMPLETIONS}/_${TARGET} ${XTTY_COMPLETIONS}/${TARGET}.fish
+        COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${TARGET}> -DOUTPUT=${XTTY_COMPLETIONS}
+            -P ${CMAKE_SOURCE_DIR}/cmake/scripts/completions.cmake
+        DEPENDS ${TARGET} ${CMAKE_SOURCE_DIR}/cmake/scripts/completions.cmake
+        COMMENT "Shell completions of ${TARGET}"
+        VERBATIM
+    )
+    add_custom_target(${TARGET}_completions ALL
+        DEPENDS ${XTTY_COMPLETIONS}/${TARGET}.bash ${XTTY_COMPLETIONS}/_${TARGET} ${XTTY_COMPLETIONS}/${TARGET}.fish
+    )
+    install(FILES ${XTTY_COMPLETIONS}/${TARGET}.bash
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/bash-completion/completions RENAME ${TARGET}
+    )
+    install(FILES ${XTTY_COMPLETIONS}/_${TARGET} DESTINATION ${CMAKE_INSTALL_DATADIR}/zsh/site-functions)
+    install(FILES ${XTTY_COMPLETIONS}/${TARGET}.fish DESTINATION ${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d)
+endif()
+
+# =========================
+# Package Building
+# =========================
+add_custom_target(package_release
+    COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${CMAKE_BINARY_DIR} -DCMAKE_BUILD_TYPE=Optimized
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target package --parallel
+    VERBATIM
+)
+
+include(${libx_CMAKE_DIR}/XPackaging.cmake)
+x_packaging_begin(
+    FILE ${TARGET}
+    URL https://github.com/TsukiNi22/xtty
+    STABLE ${XTTY_STABLE_RELEASE}
+    RELEASE "${PACKAGE_RELEASE}"
+)
+# DEB and Arch packages list no shared library by themselves, the MinGW ones none at all
+set(XTTY_RPM openssh-clients openssl-libs)
+set(XTTY_DEB openssh-client "libssl3 | libssl3t64")
+set(XTTY_ARCH openssh openssl)
+if(WIN32)
+    set(XTTY_RPM mingw64-openssl) # OpenSSH is a part of Windows
+    set(XTTY_DEB "")
+    set(XTTY_ARCH "")
+endif()
+if(TARGET x::ui)
+    if(WIN32)
+        list(APPEND XTTY_RPM mingw64-qt6-qtbase)
+    else()
+        list(APPEND XTTY_DEB "libqt6widgets6t64 | libqt6widgets6")
+        list(APPEND XTTY_ARCH qt6-base)
+    endif()
+endif()
+x_package(NAME ${TARGET} SUMMARY "SSH client and terminal sessions that survive disconnects"
+    RPM ${XTTY_RPM}
+    DEB ${XTTY_DEB}
+    ARCH ${XTTY_ARCH}
+)
+x_packaging_end()

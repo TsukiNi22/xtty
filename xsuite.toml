@@ -1,0 +1,16 @@
+# What the xsuite hub knows of this application
+name = "xtty"
+summary = "SSH client and terminal sessions that survive disconnects"
+repo = "https://github.com/TsukiNi22/xtty"
+docs = "https://tsukini22.github.io/xtty/docs/"
+changelog = "CHANGELOG.md"
+
+[packages]
+linux = { universe = "xtty" }
+windows = { asset = "xtty-windows-x64.zip" }
+android = { asset = "xtty.apk" }
+
+[status]
+version = "xtty --version"
+service = "xtty.service"
+process = "xtty"
