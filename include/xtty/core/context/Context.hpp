@@ -1,0 +1,67 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file Context.hpp
+
+File Description:
+##  What every front-end starts from: folders, settings and hosts of the user
+\**************************************************************/
+
+#ifndef XTTY_CONTEXT_H
+    #define XTTY_CONTEXT_H
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+    #define _Attribute
+    #include <utils/utils.hpp>          // _nodiscard
+    #include "../settings/Settings.hpp" // xtty::settings::Settings
+    #include "../host/HostStore.hpp"    // xtty::host::HostStore, FileStorage
+    #include "../ssh/command.hpp"       // xtty::ssh::Lookup
+    #include <x/app/paths/Paths.hpp>    // x::app::Paths
+    #include <filesystem>               // std::filesystem::path
+
+namespace xtty::context { // namespace start
+
+//----------------------------------------------------------------//
+/* CLASS */
+class Context {
+    private:
+        x::app::Paths _paths;
+        xtty::host::FileStorage _storage;
+        xtty::host::HostStore _hosts;
+        xtty::settings::Settings _settings;
+    public:
+        // ---------- Pre-Function -------- //
+        // Settings and hosts; a damaged file throws, nothing is overwritten
+        void load(void);
+        // Stays valid as long as this context
+        _nodiscard xtty::ssh::Lookup lookup(void) const;
+        // ------------ Function ---------- //
+        inline void saveSettings(void) const                             {xtty::settings::save_settings(this->settingsFile(), this->_settings);};
+        _nodiscard inline std::filesystem::path settingsFile(void) const {return this->_paths.config() / "settings.toml";};
+        _nodiscard inline std::filesystem::path hostsFile(void) const    {return this->_paths.data() / "hosts.json";};
+        _nodiscard inline const x::app::Paths& paths(void) const         {return this->_paths;};
+        _nodiscard inline xtty::host::HostStore& hosts(void)             {return this->_hosts;};
+        _nodiscard inline const xtty::host::HostStore& hosts(void) const {return this->_hosts;};
+        _nodiscard inline xtty::settings::Settings& settings(void)       {return this->_settings;};
+        // ---------- Constructor --------- //
+        Context();
+};
+
+//----------------------------------------------------------------//
+/* PROTOTYPE */
+// The folder of the keys and of the configuration of OpenSSH, only ever read
+_nodiscard inline std::filesystem::path ssh_folder(void) {return x::app::home_folder() / ".ssh";};
+
+} // namespace end
+
+#endif /* XTTY_CONTEXT_H */

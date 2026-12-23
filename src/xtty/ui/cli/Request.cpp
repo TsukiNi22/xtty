@@ -1,0 +1,107 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file Request.cpp
+
+File Description:
+##  Flags of xtty and split of the command line
+\**************************************************************/
+
+#define _Arguments
+#define _Exception
+#include <utils/utils.hpp>
+#include "xtty/ui/cli/Request.hpp"
+#include <x/app/cli/common.hpp>
+#include <functional>
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <vector>
+#include <array>
+
+namespace xtty::cli { // namespace start
+
+// The flags followed by a value: the word after them is not a command
+static constexpr std::array VALUE_FLAGS = {
+    "--completion", "--identity", "--jump", "--forward", "--tag", "--mac", "--command", "--session",
+};
+
+std::string Request::value(std::string_view flag, std::string_view fallback) const
+{
+    const auto it = this->flags.find(flag);
+
+    if (it == this->flags.end() || it->second.empty()) return std::string(fallback);
+    return it->second.back();
+}
+
+std::vector<std::string> Request::values(std::string_view flag) const
+{
+    const auto it = this->flags.find(flag);
+
+    return it == this->flags.end() ? std::vector<std::string>() : it->second;
+}
+
+void set_flags(utils::arguments::ArgParser& parser)
+{
+    const std::function<std::optional<std::string>(const std::string&)> any = utils::arguments::defaultTrueParsingHook;
+
+    parser.setDefaultUsage();
+    x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Gui | x::app::CommonFlag::Json
+        | x::app::CommonFlag::Doctor | x::app::CommonFlag::Completion | x::app::CommonFlag::Version);
+    parser.setFlag("identity", {"i", "", "identity", ""}, {{"file", true, any}}, "Private key of the host");
+    parser.setFlag("jump", {"J", "", "jump", ""}, {{"host", true, any}}, "Host to go through (repeatable)");
+    parser.setFlag("forward", {"f", "", "forward", ""}, {{"forward", true, any}}, "L:port:host:port, R:port:host:port or D:port (repeatable)");
+    parser.setFlag("tag", {"", "", "tag", ""}, {{"tag", true, any}}, "Label of the host (repeatable)");
+    parser.setFlag("mac", {"", "", "mac", ""}, {{"address", true, any}}, "MAC address, for Wake-on-LAN");
+    parser.setFlag("command", {"", "", "command", ""}, {{"command", true, any}}, "Run instead of the shell");
+    parser.setFlag("persist", {"", "", "persist", ""}, {}, "Sessions of the host survive a lost connection");
+    parser.setFlag("local", {"", "", "local", ""}, {}, "A shell of this computer");
+    parser.setFlag("session", {"s", "", "session", ""}, {{"name", true, any}}, "Name of the durable session (default: main)");
+}
+
+xtty::cli::Request parse_request(const utils::arguments::ArgParser& parser, const int argc, char** argv)
+{
+    xtty::cli::Request request;
+    std::vector<std::string> flags = {argc > 0 ? argv[0] : "xtty"};
+    bool value = false;
+    bool raw = false;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string argument = argv[i];
+        if (raw || (!value && (argument.empty() || argument.front() != '-'))) {
+            request.words.push_back(argument);
+            continue;
+        }
+        if (!value && argument == "--") {
+            raw = true;
+            continue;
+        }
+        value = !value && std::ranges::find(VALUE_FLAGS, argument) != VALUE_FLAGS.end();
+        // The short forms of the value flags
+        if (argument == "-i" || argument == "-J" || argument == "-f" || argument == "-s") value = true;
+        flags.push_back(argument);
+    }
+
+    const utils::arguments::ParsedUsages parsed = parser.parse(flags);
+    if (!parsed.empty())
+        for (const auto &[id, option, values]: parsed.front().arguments) {
+            std::vector<std::string>& stored = request.flags[id];
+            stored.insert(stored.end(), values.begin(), values.end());
+        }
+    request.common = x::app::read_common(parsed);
+    request.argc = argc;
+    request.argv = argv;
+    return request;
+}
+
+} // namespace end

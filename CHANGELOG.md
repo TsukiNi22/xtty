@@ -16,5 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release]
 
-### In Progress
-- Idea document, architecture and roadmap (`docs/dev/`), no code yet
+### Added
+- Idea document, architecture and roadmap (`docs/dev/`)
+- 0.1.0: terminal and Qt interfaces with tabs and splits, SSH through the system OpenSSH, address book, import of `~/.ssh/config`, keys and ssh-agent listing, `--doctor`, completions

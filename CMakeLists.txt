@@ -1,0 +1,165 @@
+#**************************************************************#
+#Edition:
+#**  23/12/2026 by Tsukini
+#
+#File Name:
+#**  CMakeLists.txt
+#
+#File Description:
+#**  Build of xtty: core, terminal and graphical interfaces, packages
+#**************************************************************#
+cmake_minimum_required(VERSION 3.20)
+set(TARGET xtty)
+if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
+    set(CMAKE_CXX_COMPILER clang++)
+endif()
+project(${TARGET} VERSION 0.1.0 LANGUAGES CXX)
+
+# =========================
+# Options
+# =========================
+option(XTTY_STABLE_RELEASE "Channel as stable release" OFF)
+option(XTTY_GUI "Graphical interface (Qt 6), built when x::ui is there" ON)
+option(BUILD_TESTS "Build unit tests" OFF)
+
+# =========================
+# Compiler & standard
+# =========================
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}) # TARGET destination
+
+# =========================
+# Requirements
+# =========================
+find_package(utils 5.0.0 CONFIG REQUIRED)
+set(X_COMPONENTS app term design)
+if(BUILD_TESTS)
+    list(APPEND X_COMPONENTS testkit testkit_term) # fakes of the tests
+endif()
+set(X_OPTIONAL)
+if(XTTY_GUI)
+    set(X_OPTIONAL ui)
+endif()
+find_package(libx 0.6 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS} OPTIONAL_COMPONENTS ${X_OPTIONAL})
+
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+endif()
+
+# =========================
+# Warnings
+# =========================
+add_compile_options(
+    -W
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Wunused-parameter
+    -Wshadow
+    -Wuninitialized
+)
+
+# =========================
+# Sources
+# =========================
+set(SRC_CORE
+    ## Hosts
+    src/xtty/core/host/Host.cpp
+    src/xtty/core/host/HostStore.cpp
+    src/xtty/core/host/ssh_config.cpp
+    src/xtty/core/host/keys.cpp
+
+    ## SSH and forwards
+    src/xtty/core/ssh/command.cpp
+    src/xtty/core/transfer/forward.cpp
+
+    ## Sessions and panes
+    src/xtty/core/layout/Layout.cpp
+    src/xtty/core/layout/Workspace.cpp
+    src/xtty/core/session/launch.cpp
+    src/xtty/core/session/Panes.cpp
+
+    ## Application
+    src/xtty/core/settings/Settings.cpp
+    src/xtty/core/context/Context.cpp
+    src/xtty/core/texts/texts.cpp
+)
+
+set(SRC_FRONT
+    ## Terminal interface
+    src/xtty/ui/tty/pane_view.cpp
+    src/xtty/ui/tty/HostPicker.cpp
+    src/xtty/ui/tty/App.cpp
+
+    ## Command line
+    src/xtty/ui/cli/Request.cpp
+    src/xtty/ui/cli/run.cpp
+    src/xtty/ui/cli/hosts.cpp
+    src/xtty/ui/cli/doctor.cpp
+)
+
+set(SRC_GUI
+    src/xtty/ui/gui/HostPanel.cpp
+    src/xtty/ui/gui/MainWindow.cpp
+)
+
+# =========================
+# Targets
+# =========================
+add_library(${TARGET}_core STATIC ${SRC_CORE})
+target_include_directories(${TARGET}_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(${TARGET}_core PUBLIC utils::utils x::app x::term x::design)
+
+add_library(${TARGET}_front STATIC ${SRC_FRONT})
+target_link_libraries(${TARGET}_front PUBLIC ${TARGET}_core)
+target_compile_definitions(${TARGET}_front PRIVATE XTTY_VERSION="${PROJECT_VERSION}")
+set(XTTY_TARGETS ${TARGET}_core ${TARGET}_front)
+
+if(TARGET x::ui)
+    add_library(${TARGET}_gui STATIC ${SRC_GUI})
+    target_link_libraries(${TARGET}_gui PUBLIC ${TARGET}_core x::ui)
+    target_link_libraries(${TARGET}_front PUBLIC ${TARGET}_gui)
+    target_compile_definitions(${TARGET}_front PRIVATE XTTY_GUI)
+    list(APPEND XTTY_TARGETS ${TARGET}_gui)
+elseif(XTTY_GUI)
+    message(STATUS "xtty: graphical interface skipped (x::ui not found)")
+endif()
+
+add_executable(${TARGET} src/xtty/main.cpp)
+target_link_libraries(${TARGET} PRIVATE ${TARGET}_front)
+
+# =========================
+# Tests
+# =========================
+if(BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+# =========================
+# Release
+# =========================
+add_custom_target(release
+    COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${CMAKE_BINARY_DIR} -DCMAKE_BUILD_TYPE=Optimized
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target ${TARGET}
+    VERBATIM
+)
+
+# =========================
+# Modes
+# =========================
+include(${libx_CMAKE_DIR}/XBuildTypes.cmake)
+foreach(target ${XTTY_TARGETS} ${TARGET})
+    x_build_types(${target})
+endforeach()
+
+# =========================
+# Installation
+# =========================
+include(GNUInstallDirs)
+install(TARGETS ${TARGET} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${TARGET})

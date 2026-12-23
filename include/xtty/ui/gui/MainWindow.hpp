@@ -1,0 +1,75 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file MainWindow.hpp
+
+File Description:
+##  Window: hosts on the side, terminals in tabs and splits
+\**************************************************************/
+
+#ifndef XTTY_GUI_MAINWINDOW_H
+    #define XTTY_GUI_MAINWINDOW_H
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+    #define _Attribute
+    #include <utils/utils.hpp>                  // _nodiscard
+    #include "../../core/session/Panes.hpp"     // xtty::session::Panes
+    #include "HostPanel.hpp"                    // xtty::gui::HostPanel
+    #include <x/ui/terminal/TerminalWidget.hpp> // x::ui::TerminalWidget
+    #include <QMainWindow>                      // QMainWindow
+    #include <QTabWidget>                       // QTabWidget
+    #include <optional>                         // std::optional
+    #include <map>                              // std::map
+
+namespace xtty::gui { // namespace start
+
+//----------------------------------------------------------------//
+/* CLASS */
+class MainWindow: public QMainWindow {
+    private:
+        xtty::context::Context& _context;
+        const x::design::Texts& _texts;
+        xtty::session::Panes _panes;
+        std::map<xtty::layout::PaneId, x::ui::TerminalWidget*> _widgets; // owned by their splitter
+        xtty::gui::HostPanel* _hosts = nullptr;
+        QTabWidget* _tabs = nullptr;
+        xtty::layout::PaneId _focused = 0;
+        xtty::layout::PaneId _last = 0;
+        // ---------- Pre-Function -------- //
+        _nodiscard x::ui::TerminalWidget* create_(const xtty::host::Host& host, const xtty::layout::PaneId pane);
+        void split_(const Qt::Orientation orientation);
+        void close_(const xtty::layout::PaneId pane);
+        void reconnect_(void);
+        void tick_(void);
+        void shortcuts_(void);
+        void title_(const xtty::layout::PaneId pane);
+        void focusPane_(const xtty::layout::PaneId pane);
+    protected:
+        // ---------- Pre-Function -------- //
+        void closeEvent(QCloseEvent* event) override;
+    public:
+        // ---------- Pre-Function -------- //
+        // In a new tab
+        void open(const xtty::host::Host& host);
+        // ---------- Constructor --------- //
+        MainWindow(xtty::context::Context& context, const x::design::Texts& texts, QWidget* parent = nullptr);
+};
+
+//----------------------------------------------------------------//
+/* PROTOTYPE */
+// The graphical interface; host: opened at once. Returns the exit code
+_nodiscard int run_gui(xtty::context::Context& context, const std::optional<xtty::host::Host>& host, int& argc, char** argv);
+
+} // namespace end
+
+#endif /* XTTY_GUI_MAINWINDOW_H */

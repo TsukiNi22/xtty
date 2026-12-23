@@ -1,0 +1,50 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file commands.hpp
+
+File Description:
+##  Commands of the command line
+\**************************************************************/
+
+#ifndef XTTY_CLI_COMMANDS_H
+    #define XTTY_CLI_COMMANDS_H
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+    #define _Arguments
+    #define _Attribute
+    #include <utils/utils.hpp> // _nodiscard
+    #include "Request.hpp"     // xtty::cli::Request
+    #include <string_view>     // std::string_view
+    #include <optional>        // std::optional
+
+namespace xtty::cli { // namespace start
+
+//----------------------------------------------------------------//
+/* PROTOTYPE */
+// The program: parses the command line and runs what it asks. Returns the exit code
+_nodiscard int run(const int argc, char** argv);
+// Each command returns its exit code: 0 done, 1 failed, 2 wrong use
+_nodiscard int host_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int import_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int keys_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int doctor_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int connect_command(xtty::context::Context& context, const xtty::cli::Request& request);
+// The interface asked, or the one that fits
+_nodiscard int open_interface(xtty::context::Context& context, const xtty::cli::Request& request, const std::optional<xtty::host::Host>& host);
+// Writes how to use a command and returns 2
+_nodiscard int usage_error(std::string_view usage);
+
+} // namespace end
+
+#endif /* XTTY_CLI_COMMANDS_H */
