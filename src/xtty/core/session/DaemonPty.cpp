@@ -31,7 +31,7 @@ void DaemonPty::start(const x::term::PtyOptions& options)
 {
     if (this->_link != nullptr)
         throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction, "session already started");
-    this->_link = xtty::session::reach_daemon(this->_socket, this->_start);
+    this->_link = this->_open();
     if (this->_link == nullptr)
         throw utils::exception::ErrorException(utils::exception::InternalCode::Process, "the xtty daemon cannot be reached");
 

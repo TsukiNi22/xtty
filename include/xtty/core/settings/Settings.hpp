@@ -30,6 +30,10 @@ File Description:
 namespace xtty::settings { // namespace start
 
 //----------------------------------------------------------------//
+/* DEFINE */
+inline constexpr std::uint16_t DIRECT_PORT = 47920; // of the direct mode
+
+//----------------------------------------------------------------//
 /* STRUCT */
 struct Settings {
     std::string prefix = "ctrl+q"; // key of the commands of the terminal interface
@@ -41,7 +45,8 @@ struct Settings {
     // direct mode: the daemon listens with TLS, off until enabled
     bool direct = false;
     std::string directAddress = "0.0.0.0";
-    int directPort = 47920;
+    int directPort = xtty::settings::DIRECT_PORT;
+    std::string directApproval = "untrusted"; // confirmation on the host: untrusted, always, never
 
     bool transcripts = false; // may hold secrets
     int transcriptDays = 14;

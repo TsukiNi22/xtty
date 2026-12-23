@@ -59,12 +59,6 @@ std::string encode_frame(const xtty::session::FrameType type, std::string_view p
     return frame;
 }
 
-std::string encode_control(const x::app::Value& message)
-{
-    return xtty::session::encode_frame(xtty::session::FrameType::Control,
-        message.dump(-1, ' ', false, x::app::Value::error_handler_t::replace));
-}
-
 std::optional<x::app::Value> parse_control(std::string_view text)
 {
     x::app::Value message = x::app::Value::parse(text, nullptr, false);

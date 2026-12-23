@@ -24,14 +24,48 @@ File Description:
 #include "xtty/core/session/link.hpp"
 #include "xtty/platform/process.hpp"
 #include "xtty/ui/cli/commands.hpp"
+#include <x/web/assets/serve.hpp>
+#include <web_pack/web.hpp>
 #if !defined(_WIN32)
     #include <x/app/service/Service.hpp>
 #endif
 #include <x/app/paths/files.hpp>
 #include <iostream>
 #include <string>
+#include <memory>
 
 namespace xtty::cli { // namespace start
+
+static x::security::Approval approval_of(const std::string& name)
+{
+    if (name == "always") return x::security::Approval::Always;
+    if (name == "never") return x::security::Approval::Never;
+    return x::security::Approval::Untrusted;
+}
+
+// Read again each time: `xtty direct on` changes the settings while the daemon runs
+static xtty::session::DirectSource direct_source(const std::filesystem::path& settingsFile, const std::filesystem::path& data)
+{
+    const std::shared_ptr<x::web::Assets> assets = std::make_shared<x::web::Assets>();
+
+    assets->addLibrary();
+    assets->add(x::web::app::web());
+    return [settingsFile, data, assets](void) -> std::optional<xtty::direct::ServerConfig> {
+        const xtty::settings::Settings settings = xtty::settings::load_settings(settingsFile);
+
+        if (!settings.direct) return std::nullopt;
+
+        xtty::direct::ServerConfig config;
+
+        config.data = data;
+        config.address = settings.directAddress;
+        config.port = settings.directPort;
+        config.approval = approval_of(settings.directApproval);
+        config.version = XTTY_VERSION;
+        config.files = [assets](const x::net::Request& request) {return x::web::respond(*assets, request);};
+        return config;
+    };
+}
 
 static int status(const xtty::context::Context& context)
 {
@@ -98,7 +132,13 @@ int daemon_command(xtty::context::Context& context, const xtty::cli::Request& re
         const std::filesystem::path socket = xtty::session::daemon_socket(context.paths());
 
         x::app::make_private_folder(socket.parent_path());
-        xtty::session::run_daemon(socket, request.has("keep"));
+
+        xtty::session::DaemonOptions options;
+
+        options.keep = request.has("keep");
+        options.direct = direct_source(context.settingsFile(), context.paths().data() / "direct");
+        options.notifyAfter = std::chrono::seconds(context.settings().notifySeconds);
+        xtty::session::run_daemon(socket, options);
         return 0;
     }
     if (request.words.size() == 2 && action == "start") {

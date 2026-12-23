@@ -74,6 +74,8 @@ class Context {
         // The address book waits for the password of the vault
         _nodiscard inline bool locked(void) const                     {return this->_vault.exists() && !this->_vault.unlocked();};
         _nodiscard inline std::filesystem::path vaultFile(void) const {return this->_paths.data() / "vault.json";};
+        // What this device keeps of the direct hosts it paired with
+        _nodiscard inline std::filesystem::path knownHosts(void) const {return this->_paths.data() / "known.json";};
         // ---------- Constructor --------- //
         Context();
 };

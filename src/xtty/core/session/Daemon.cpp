@@ -79,9 +79,11 @@ void LocalPeer::writable(void)
     if (this->_stream.pending() == 0) this->_loop.wantWrite(this->_stream.fd(), false);
 }
 
-Daemon::Daemon(const std::filesystem::path& socket, xtty::session::PtyFactory factory)
-: _listener{socket}, _hub{std::move(factory), [this](void) {this->wake_();}}
-{ /* Nothing */ }
+Daemon::Daemon(const std::filesystem::path& socket, xtty::session::PtyFactory factory, const xtty::session::DaemonOptions& options)
+: _listener{socket}, _hub{std::move(factory), [this](void) {this->wake_();}}, _source{options.direct}
+{
+    this->_hub.notifyAfter(options.notifyAfter);
+}
 
 Daemon::~Daemon()
 {
@@ -91,7 +93,75 @@ Daemon::~Daemon()
 void Daemon::start(void)
 {
     this->_loop.watch(this->_listener.fd(), [this](const x::net::Ready&) {this->accept_();});
+    this->listen_();
     this->_loop.start();
+}
+
+// Ends the direct mode and starts it again as the settings ask it: the sessions stay
+void Daemon::listen_(void)
+{
+    this->_direct.reset();
+    this->_listening.store(false);
+    this->_directError.clear();
+    try {
+        std::optional<xtty::direct::ServerConfig> config = this->_source ? this->_source() : std::nullopt;
+
+        if (!config.has_value()) return;
+        this->_direct = std::make_unique<xtty::direct::DirectServer>(this->_loop, this->_hub, std::move(*config),
+            [this](const x::app::Value& message) {return this->watchers_(message);});
+        this->_direct->start();
+        this->_listening.store(true);
+    } catch (const std::exception& e) {
+        this->_direct.reset();
+        this->_directError = e.what();
+    }
+}
+
+bool Daemon::watchers_(const x::app::Value& message)
+{
+    bool shown = false;
+
+    for (const xtty::session::PeerId id: this->_watching) {
+        const auto it = this->_peers.find(id);
+
+        if (it == this->_peers.end()) continue;
+        it->second->control(message);
+        shown = true;
+    }
+    return shown;
+}
+
+bool Daemon::local_(const xtty::session::PeerId id, xtty::session::LocalPeer& peer, const x::app::Value& message)
+{
+    const std::string kind = xtty::session::text_member(message, "t");
+
+    if (kind == "stop") {
+        peer.control({{"t", "ok"}});
+        this->_stopping.store(true);
+    } else if (kind == "direct") {
+        this->listen_();
+        peer.control({{"t", "direct"}, {"enabled", this->_direct != nullptr}, {"error", this->_directError}});
+    } else if (kind != "pair" && kind != "devices" && kind != "device" && kind != "approve") {
+        return false;
+    } else if (this->_direct == nullptr) {
+        peer.control({{"t", "error"}, {"message", this->_directError.empty() ? std::string("the direct mode is off") : this->_directError}});
+    } else if (kind == "pair") {
+        this->_watching.insert(id);
+        peer.control(this->_direct->pairing());
+    } else if (kind == "devices") {
+        peer.control(this->_direct->devices());
+    } else if (kind == "device") {
+        if (this->_direct->act(xtty::session::text_member(message, "action"), xtty::session::text_member(message, "id")))
+            peer.control({{"t", "ok"}});
+        else
+            peer.control({{"t", "error"}, {"message", "no such device"}});
+    } else {
+        const bool yes = message.value("yes", false);
+        const bool trust = message.value("trust", false);
+
+        this->_direct->approve(static_cast<std::uint64_t>(xtty::session::number_member(message, "id", 1, 1'000'000'000, 0)), yes, trust);
+    }
+    return true;
 }
 
 // Called from the threads of the sessions: many outputs make one pump
@@ -151,12 +221,7 @@ void Daemon::receive_(const xtty::session::PeerId id, xtty::session::LocalPeer& 
             const std::optional<x::app::Value> message = xtty::session::parse_control(frame->payload);
 
             if (!message.has_value()) continue;
-            if (xtty::session::text_member(*message, "t") == "stop") {
-                peer.control({{"t", "ok"}});
-                this->_stopping.store(true);
-                continue;
-            }
-            this->_hub.handle(id, *message);
+            if (!this->local_(id, peer, *message)) this->_hub.handle(id, *message);
         }
     } catch (const std::exception&) {
         this->drop_(id);
@@ -175,23 +240,24 @@ void Daemon::drop_(const xtty::session::PeerId id)
     const int fd = peer->stream().fd();
 
     this->_hub.remove(id);
+    this->_watching.erase(id);
     this->_peers.erase(it);
     // Posted: the callback that is running is the one being removed; the peer keeps the fd open until then
     this->_loop.post([this, peer, fd](void) {this->_loop.unwatch(fd);});
     this->_idle.store(this->_hub.idle());
 }
 
-void run_daemon(const std::filesystem::path& socket, const bool keep)
+void run_daemon(const std::filesystem::path& socket, const xtty::session::DaemonOptions& options)
 {
     xtty::platform::catch_stop();
 
-    xtty::session::Daemon daemon(socket, [](void) -> std::unique_ptr<x::term::IPty> {return std::make_unique<x::term::Pty>();});
+    xtty::session::Daemon daemon(socket, [](void) -> std::unique_ptr<x::term::IPty> {return std::make_unique<x::term::Pty>();}, options);
     std::chrono::milliseconds idle{0};
 
     daemon.start();
     while (!xtty::platform::wait_stop(STEP) && !daemon.stopping()) {
-        idle = daemon.idle() ? idle + STEP : std::chrono::milliseconds(0);
-        if (!keep && idle >= IDLE_END) break;
+        idle = daemon.idle() && !daemon.listening() ? idle + STEP : std::chrono::milliseconds(0);
+        if (!options.keep && idle >= IDLE_END) break;
     }
 }
 

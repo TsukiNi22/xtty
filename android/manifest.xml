@@ -1,0 +1,9 @@
+        <!-- Keeps the connection alive while another application is in front: the notifications of long commands -->
+        <service
+            android:name="io.github.tsukini22.xtty.KeepService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="keeps a terminal session connected to report the end of its commands" />
+        </service>

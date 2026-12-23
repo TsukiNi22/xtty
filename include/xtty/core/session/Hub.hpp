@@ -22,17 +22,19 @@ File Description:
     //----------------------------------------------------------------//
     /* INCLUDE */
     #define _Attribute
-    #include <utils/utils.hpp>           // _cold, _hot, _nodiscard
-    #include "launch.hpp"                // xtty::session::PtyFactory
-    #include <x/app/settings/access.hpp> // x::app::Value
-    #include <x/term/pty/Session.hpp>    // x::term::Session
-    #include <string_view>               // std::string_view
-    #include <functional>                // std::function
-    #include <cstdint>                   // std::uint64_t
-    #include <memory>                    // std::shared_ptr
-    #include <string>                    // std::string
-    #include <vector>                    // std::vector
-    #include <map>                       // std::map
+    #include <utils/utils.hpp>            // _cold, _hot, _nodiscard
+    #include "../notify/NoticeReader.hpp" // xtty::notify::NoticeReader
+    #include "launch.hpp"                 // xtty::session::PtyFactory
+    #include <x/app/settings/access.hpp>  // x::app::Value
+    #include <x/term/pty/Session.hpp>     // x::term::Session
+    #include <string_view>                // std::string_view
+    #include <functional>                 // std::function
+    #include <cstdint>                    // std::uint64_t
+    #include <chrono>                     // std::chrono::seconds
+    #include <memory>                     // std::shared_ptr
+    #include <string>                     // std::string
+    #include <vector>                     // std::vector
+    #include <map>                        // std::map
 
 namespace xtty::session { // namespace start
 
@@ -90,6 +92,8 @@ class Hub {
         struct Entry {
             std::shared_ptr<x::term::Session> session;
             std::int64_t created = 0;
+            xtty::notify::NoticeReader notices;
+            std::uint64_t scanned = 0; // offset of the output read for the notices
         };
         struct Client {
             std::shared_ptr<xtty::session::IPeer> peer;
@@ -103,12 +107,15 @@ class Hub {
         xtty::session::PtyFactory _factory;
         std::function<void(void)> _wake;
         xtty::session::PeerId _last = 0;
+        std::chrono::seconds _notifyAfter{10};
         // ---------- Pre-Function -------- //
         _cold void attach_(Client& client, const x::app::Value& message);
         _cold void create_(const std::string& name, const Client& client, const x::app::Value& message);
         void redraw_(Client& client, const x::term::Session& session);
         void kill_(Client& client, const x::app::Value& message);
         void resize_(Client& client, const x::app::Value& message);
+        // Tells the members what the session says
+        _hot void notify_(const std::string& name, Entry& entry);
     public:
         // ---------- Pre-Function -------- //
         _cold _nodiscard xtty::session::PeerId add(std::shared_ptr<xtty::session::IPeer> peer, const xtty::session::Rights rights, std::string shared = "");
@@ -120,8 +127,10 @@ class Hub {
         _hot void pump(void);
         _nodiscard std::vector<xtty::session::SessionInfo> sessions(void) const;
         // ------------ Function ---------- //
-        inline void remove(const xtty::session::PeerId id) {this->_clients.erase(id);};
-        _nodiscard inline bool idle(void) const            {return this->_sessions.empty() && this->_clients.empty();};
+        // A command tells its end when it ran this long, 0: never
+        inline void notifyAfter(const std::chrono::seconds duration) {this->_notifyAfter = duration;};
+        inline void remove(const xtty::session::PeerId id)           {this->_clients.erase(id);};
+        _nodiscard inline bool idle(void) const                      {return this->_sessions.empty() && this->_clients.empty();};
         // ---------- Constructor --------- //
         Hub(xtty::session::PtyFactory factory, std::function<void(void)> wake)
         : _factory{std::move(factory)}, _wake{std::move(wake)}

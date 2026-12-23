@@ -8,6 +8,8 @@ xtty/
 │   ├── core/                 no interface
 │   │   ├── host/             hosts, import of ~/.ssh/config, status, Wake-on-LAN
 │   │   ├── session/          daemon, attach, share, record, history
+│   │   ├── direct/           TLS listener and client of the daemon, without SSH
+│   │   ├── notify/           end of command and messages read from the output
 │   │   ├── ssh/              backend interface: openssh, libssh
 │   │   ├── transfer/         SFTP, port forwarding, jump hosts
 │   │   ├── vault/            keys and hosts, encrypted
@@ -17,7 +19,7 @@ xtty/
 │       ├── tty/              terminal front-end
 │       └── gui/              Qt front-end
 ├── web/                      xterm.js client
-└── android/                  touch keys, notifications
+└── android/                  application of the libx shell around web/: notifications
 ```
 
 | Replaced by libx | In xtty |

@@ -50,6 +50,12 @@ _nodiscard int vault_command(xtty::context::Context& context, const xtty::cli::R
 _nodiscard int sftp_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int tunnel_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int snippet_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int direct_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int pair_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int devices_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int login_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int logout_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int shell_integration_command(xtty::context::Context& context, const xtty::cli::Request& request);
 // The host of the book, else a destination typed by hand (not saved); nullopt: neither
 _nodiscard std::optional<xtty::host::Host> host_named(const xtty::context::Context& context, const std::string& target);
 // A question answered y or n on the terminal; --yes answers it

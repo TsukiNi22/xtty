@@ -49,6 +49,15 @@ TEST(Launch, RunsSshWithTheArgumentsOfTheHost)
     EXPECT_EQ(options.arguments.back(), "example.org");
 }
 
+TEST(Launch, RefusesADirectHostWithoutItsClient)
+{
+    xtty::host::Host host = remote();
+    const xtty::session::Launcher launcher = xtty::session::process_launcher([](std::string_view) {return std::optional<xtty::host::Host>();});
+
+    host.transport = xtty::host::Transport::Direct;
+    EXPECT_THROW((void)launcher(host, {}, {80, 24}), utils::exception::ErrorException);
+}
+
 TEST(Panes, OpensAndClosesASession)
 {
     std::vector<x::testkit::FakePty*> started;

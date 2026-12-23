@@ -18,6 +18,7 @@ File Description:
 \**************************************************************/
 
 #include "xtty/core/session/DaemonPty.hpp"
+#include "xtty/core/direct/DirectLink.hpp"
 #include "xtty/core/context/Context.hpp"
 #include <x/term/pty/Pty.hpp>
 #include <filesystem>
@@ -46,9 +47,12 @@ bool Context::unlock(std::string_view password)
 xtty::session::Launcher Context::launcher(void) const
 {
     const std::filesystem::path socket = xtty::session::daemon_socket(this->_paths);
+    const std::filesystem::path known = this->knownHosts();
 
     return xtty::session::process_launcher(this->lookup(), {}, [socket](const std::string& name) -> std::unique_ptr<x::term::IPty> {
-        return std::make_unique<xtty::session::DaemonPty>(socket, name);
+        return std::make_unique<xtty::session::DaemonPty>(xtty::session::daemon_opener(socket, true), name);
+    }, [known](const xtty::host::Host& host, const std::string& session) -> std::unique_ptr<x::term::IPty> {
+        return std::make_unique<xtty::session::DaemonPty>(xtty::direct::direct_opener(xtty::direct::target_of(host, known)), session);
     });
 }
 

@@ -30,6 +30,9 @@ set(SRC
     core/session/protocol.cpp
     core/session/Hub.cpp
     core/session/reports.cpp
+    core/session/DaemonPty.cpp
+    core/notify/NoticeReader.cpp
+    core/direct/DirectLink.cpp
     core/vault/Vault.cpp
     platform/local_socket.cpp
     core/settings/Settings.cpp

@@ -30,3 +30,12 @@ What needs a real terminal, screen or server. Use a server of your own.
 4. `xtty tunnel <host> L:8080:localhost:80`: the port answers; closing the pane closes it. An exposed forwarding asks first.
 5. `Ctrl+Q` then `i`: the snippet is typed without Enter. `Ctrl+Q` then `/`, twice the same words: older match.
 6. `xtty -g`: `Ctrl+Shift+B`, `+P`, `+F`, `+U` do the same.
+
+## Direct mode, web client, phone
+1. `xtty pair`: confirms, shows a QR code and a code; a browser on another computer pairs with it after `y`.
+2. In the page: create a session, run `top`, reload: the session is back. Keys bar: Esc, Tab, Ctrl then `c`, arrows in `htop`.
+3. `xtty devices untrust <id>`, then `ban`: the device is asked again, then refused.
+4. `xtty host add box <address> --direct` on another computer, `xtty login box`, `xtty connect box`.
+5. `eval "$(xtty shell-integration bash)"`, then `sleep 15` with the page hidden: a notification; `printf '\e]9;hi\a'` too.
+6. `<libx>/android/shell/build_apk.sh android/app.conf`: scan the QR code, confirm the certificate, type with the keys bar.
+7. Phone in the background or screen off for 10 minutes: `sleep 600` still notifies; leaving the app removes the notice.

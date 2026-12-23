@@ -27,6 +27,9 @@ xtty snippet run logs web lines=100         # run a snippet on a host
 xtty attach --create build                  # durable session, Ctrl+\ detaches
 xtty sessions                               # what the daemon keeps running
 xtty vault create                           # encrypt the address book
+xtty pair                                   # open this computer to a phone or a browser
+xtty login box                              # pair with a computer without SSH
+eval "$(xtty shell-integration bash)"       # be told when long commands end
 xtty --doctor                               # what is missing on this computer
 ```
 

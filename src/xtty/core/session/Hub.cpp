@@ -128,7 +128,7 @@ void Hub::create_(const std::string& name, const Client& client, const x::app::V
     session->listen(this->_wake);
     session->start(options);
     this->_sessions.emplace(name, Entry{std::move(session),
-        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()});
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count(), {}, 0});
 }
 
 void Hub::redraw_(Client& client, const x::term::Session& session)
@@ -173,6 +173,27 @@ void Hub::input(const xtty::session::PeerId id, std::string_view bytes)
     }
 }
 
+void Hub::notify_(const std::string& name, Entry& entry)
+{
+    const x::term::SessionOutput output = entry.session->read(entry.scanned);
+
+    if (output.from > entry.scanned) entry.notices.reset();
+    entry.scanned = output.next;
+    if (output.data.empty()) return;
+    for (const xtty::notify::Notice& notice: entry.notices.read(output.data, std::chrono::steady_clock::now(), this->_notifyAfter)) {
+        const x::app::Value message = {
+            {"t", "notify"}, {"session", name}, {"kind", std::string(xtty::notify::kind_name(notice.kind))},
+            {"title", notice.title}, {"body", notice.body}, {"code", notice.code}, {"seconds", notice.seconds},
+        };
+
+        for (auto &[_, client]: this->_clients) {
+            const bool member = client.rights == xtty::session::Rights::Owner || client.rights == xtty::session::Rights::Device;
+
+            if (member || client.shared == name) client.peer->control(message);
+        }
+    }
+}
+
 void Hub::pump(void)
 {
     for (auto it = this->_sessions.begin(); it != this->_sessions.end();) {
@@ -181,6 +202,7 @@ void Hub::pump(void)
         const std::optional<int> code = session.exitCode();
         bool pending = false;
 
+        this->notify_(it->first, it->second);
         for (auto &[_, client]: this->_clients) {
             if (client.session != it->first) continue;
             if (client.peer->congested()) {

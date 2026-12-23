@@ -66,6 +66,7 @@ void set_flags(utils::arguments::ArgParser& parser)
     parser.setFlag("command", {"", "", "command", ""}, {{"command", true, any}}, "Run instead of the shell");
     parser.setFlag("persist", {"", "", "persist", ""}, {}, "Sessions of the host survive a lost connection");
     parser.setFlag("local", {"", "", "local", ""}, {}, "A shell of this computer");
+    parser.setFlag("direct", {"", "", "direct", ""}, {}, "host add: reached over the daemon of the server, without SSH");
     parser.setFlag("session", {"s", "", "session", ""}, {{"name", true, any}}, "Name of the durable session (default: main)");
     parser.setFlag("create", {"", "", "create", ""}, {}, "attach: create the session when it does not exist");
     parser.setFlag("keep", {"", "", "keep", ""}, {}, "daemon run: stay when nothing is left to serve");

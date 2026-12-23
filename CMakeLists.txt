@@ -13,7 +13,7 @@ set(TARGET xtty)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++)
 endif()
-project(${TARGET} VERSION 0.3.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.4.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -35,7 +35,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}) # TARGET destination
 # Requirements
 # =========================
 find_package(utils 5.0.0 CONFIG REQUIRED)
-set(X_COMPONENTS app term design security net)
+set(X_COMPONENTS app term design security net web)
 if(BUILD_TESTS)
     list(APPEND X_COMPONENTS testkit testkit_term) # fakes of the tests
 endif()
@@ -87,6 +87,11 @@ set(SRC_CORE
     src/xtty/core/session/Panes.cpp
     src/xtty/core/session/history.cpp
 
+    ## Direct mode and notifications
+    src/xtty/core/direct/DirectLink.cpp
+    src/xtty/core/direct/DirectServer.cpp
+    src/xtty/core/notify/NoticeReader.cpp
+
     ## Daemon and durable sessions
     src/xtty/core/session/protocol.cpp
     src/xtty/core/session/Hub.cpp
@@ -132,6 +137,7 @@ set(SRC_FRONT
     src/xtty/ui/cli/doctor.cpp
     src/xtty/ui/cli/sessions.cpp
     src/xtty/ui/cli/daemon.cpp
+    src/xtty/ui/cli/direct.cpp
     src/xtty/ui/cli/vault.cpp
     src/xtty/ui/cli/transfer.cpp
     src/xtty/ui/cli/snippets.cpp
@@ -155,6 +161,9 @@ add_library(${TARGET}_front STATIC ${SRC_FRONT})
 target_link_libraries(${TARGET}_front PUBLIC ${TARGET}_core)
 target_compile_definitions(${TARGET}_front PRIVATE XTTY_VERSION="${PROJECT_VERSION}")
 set(XTTY_TARGETS ${TARGET}_core ${TARGET}_front)
+
+# The web client, served by the daemon of the direct mode and loaded by the APK
+x_web_pack(${TARGET}_front FOLDER ${CMAKE_SOURCE_DIR}/web NAME web)
 
 if(TARGET x::ui)
     add_library(${TARGET}_gui STATIC ${SRC_GUI})

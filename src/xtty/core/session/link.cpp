@@ -14,7 +14,7 @@ File Name:
 ##  @file link.cpp
 
 File Description:
-##  The client side of the daemon
+##  The client side of a daemon, of this computer or of another one
 \**************************************************************/
 
 #define _Exception
@@ -59,7 +59,7 @@ std::optional<xtty::session::Frame> DaemonLink::receive(const std::chrono::milli
     return this->_reader.next();
 }
 
-std::optional<x::app::Value> DaemonLink::request(const x::app::Value& message, const std::chrono::milliseconds timeout)
+std::optional<x::app::Value> ILink::request(const x::app::Value& message, const std::chrono::milliseconds timeout)
 {
     const std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now() + timeout;
 
@@ -68,7 +68,7 @@ std::optional<x::app::Value> DaemonLink::request(const x::app::Value& message, c
         const std::optional<xtty::session::Frame> frame = this->receive(std::chrono::milliseconds(50));
 
         if (frame.has_value() && frame->type == xtty::session::FrameType::Control) return xtty::session::parse_control(frame->payload);
-        if (!frame.has_value() && this->_closed) break;
+        if (!frame.has_value() && this->closed()) break;
     }
     return std::nullopt;
 }

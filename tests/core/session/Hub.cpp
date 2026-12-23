@@ -22,6 +22,7 @@ File Description:
 #include "xtty/core/session/Hub.hpp"
 #include <x/testkit/term/FakePty.hpp>
 #include <gtest/gtest.h>
+#include <functional>
 #include <algorithm>
 #include <chrono>
 #include <thread>
@@ -100,6 +101,19 @@ TEST_F(HubTest, KeepsTheSessionWithoutAnyClient)
     EXPECT_FALSE(this->_hub.idle());
     ASSERT_EQ(this->_hub.sessions().size(), 1U);
     EXPECT_EQ(this->_hub.sessions().front().clients, 0U);
+}
+
+TEST_F(HubTest, TellsTheMessagesOfAProgram)
+{
+    const std::shared_ptr<Peer> peer = std::make_shared<Peer>();
+    const xtty::session::PeerId id = this->_hub.add(peer, xtty::session::Rights::Owner);
+    const std::function<bool(void)> told = [&peer](void) {
+        return std::any_of(peer->messages.begin(), peer->messages.end(), [](const x::app::Value& message) {return message.value("t", "") == "notify";});
+    };
+
+    this->_hub.handle(id, attach("main", true));
+    this->_started.front()->produce("\x1b]9;done\x07");
+    EXPECT_TRUE(this->until(told));
 }
 
 TEST_F(HubTest, AWatcherCanNeitherTypeNorCreate)

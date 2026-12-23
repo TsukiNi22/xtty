@@ -71,6 +71,7 @@ static int add_host(xtty::context::Context& context, const xtty::cli::Request& r
     if (request.has("local")) host.transport = xtty::host::Transport::Local;
     else if (!destination.empty() && !xtty::host::parse_destination(destination, host))
         return xtty::cli::usage_error("xtty host add <name> [user@]address[:port]");
+    if (request.has("direct")) host.transport = xtty::host::Transport::Direct;
     if (request.has("identity")) host.identity = request.value("identity");
     if (request.has("jump")) host.jumps = request.values("jump");
     if (request.has("forward")) host.forwards = request.values("forward");

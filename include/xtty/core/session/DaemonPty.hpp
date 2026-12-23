@@ -23,9 +23,8 @@ File Description:
     /* INCLUDE */
     #define _Attribute
     #include <utils/utils.hpp>     // _cold, _hot, _nodiscard
-    #include "link.hpp"            // xtty::session::DaemonLink
+    #include "link.hpp"            // xtty::session::ILink, xtty::session::LinkOpener
     #include <x/term/pty/IPty.hpp> // x::term::IPty
-    #include <filesystem>          // std::filesystem::path
     #include <atomic>              // std::atomic
     #include <thread>              // std::thread::id
     #include <memory>              // std::unique_ptr
@@ -38,14 +37,13 @@ namespace xtty::session { // namespace start
 // Ending it detaches: the session keeps running in the daemon
 class DaemonPty final: public x::term::IPty {
     private:
-        std::filesystem::path _socket;
+        xtty::session::LinkOpener _open;
         std::string _name;
-        std::unique_ptr<xtty::session::DaemonLink> _link;
+        std::unique_ptr<xtty::session::ILink> _link;
         std::string _buffer; // received, not read yet
         std::atomic<std::thread::id> _reader;
         std::atomic<bool> _ended = false;
         std::atomic<int> _code = 0;
-        bool _start; // the daemon is started when none runs
     public:
         // ---------- Pre-Function -------- //
         _cold void start(const x::term::PtyOptions& options) override;
@@ -57,8 +55,8 @@ class DaemonPty final: public x::term::IPty {
         _nodiscard std::optional<int> exitCode(void) override {return this->_ended.load() ? std::optional<int>(this->_code.load()) : std::nullopt;};
         _nodiscard long long pid(void) const override         {return -1;};
         // ---------- Constructor --------- //
-        DaemonPty(std::filesystem::path socket, std::string name, const bool start = true)
-        : _socket{std::move(socket)}, _name{std::move(name)}, _start{start}
+        DaemonPty(xtty::session::LinkOpener open, std::string name)
+        : _open{std::move(open)}, _name{std::move(name)}
         { /* Nothing */ };
 };
 

@@ -1,0 +1,28 @@
+/* xtty web client: the layout of the views, the colours and controls come from /x/x.css */
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+[hidden] { display: none !important; }
+
+.topbar { display: flex; align-items: center; gap: var(--gap); flex: none; }
+.brand { display: flex; align-items: center; gap: var(--gap-s); font-weight: 600; text-decoration: none; color: var(--text); }
+.grow { flex: 1; }
+
+#main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view { flex: 1; min-height: 0; overflow: auto; }
+.center { display: grid; place-items: center; padding: var(--pad); }
+.connect { width: min(28rem, 100%); }
+.check { display: flex; align-items: center; gap: var(--gap-s); }
+#fpText { word-break: break-all; }
+
+.sessions { list-style: none; padding: 0; margin: var(--gap) 0 0; display: grid; gap: var(--gap-s); }
+.session-row { display: flex; align-items: center; gap: var(--gap); padding: var(--gap-s) var(--gap); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.session-row > .info { flex: 1; min-width: 0; }
+.session-row .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.terminal-view { display: flex; flex-direction: column; overflow: hidden; }
+.toolbar { display: flex; align-items: center; gap: var(--gap-s); padding: var(--gap-s); border-bottom: 1px solid var(--border); flex: none; }
+.screen { flex: 1; min-height: 0; background: var(--terminal-bg); padding: 4px 0 0 6px; }
+
+.keybar { display: flex; flex-wrap: nowrap; gap: 4px; padding: 6px; overflow-x: auto; border-top: 1px solid var(--border); background: var(--surface); flex: none; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+.key { flex: none; min-width: 2.8rem; min-height: 2.6rem; padding: 0 var(--gap-s); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-head); color: var(--text); font: inherit; font-family: var(--mono); touch-action: manipulation; user-select: none; }
+.key[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }

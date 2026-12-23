@@ -53,12 +53,30 @@ x::term::PtyOptions launch_options(const xtty::host::Host& host, const xtty::ssh
     return pty;
 }
 
-xtty::session::Launcher process_launcher(xtty::ssh::Lookup lookup, xtty::session::PtyFactory factory, xtty::session::DurableFactory durable)
+// The daemon of the host runs its own shell: nothing else can be chosen
+static std::shared_ptr<x::term::Session> direct_session(const xtty::session::DirectFactory& direct, const xtty::host::Host& host, const xtty::ssh::SshOptions& options, const x::term::Size size)
+{
+    if (!direct)
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "direct hosts cannot be opened here");
+    if (!host.command.empty() || !options.command.empty())
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "the direct host " + host.name + " only opens its shell, no command");
+
+    std::shared_ptr<x::term::Session> session = std::make_shared<x::term::Session>(direct(host, options.session));
+    x::term::PtyOptions pty;
+
+    pty.size = size;
+    session->start(pty);
+    return session;
+}
+
+xtty::session::Launcher process_launcher(xtty::ssh::Lookup lookup, xtty::session::PtyFactory factory, xtty::session::DurableFactory durable, xtty::session::DirectFactory direct)
 {
     if (!factory) factory = [](void) -> std::unique_ptr<x::term::IPty> {return std::make_unique<x::term::Pty>();};
 
-    return [lookup = std::move(lookup), factory = std::move(factory), durable = std::move(durable)]
+    return [lookup = std::move(lookup), factory = std::move(factory), durable = std::move(durable), direct = std::move(direct)]
         (const xtty::host::Host& host, const xtty::ssh::SshOptions& options, const x::term::Size size) {
+            if (host.transport == xtty::host::Transport::Direct) return direct_session(direct, host, options, size);
+
             const x::term::PtyOptions pty = xtty::session::launch_options(host, lookup, options, size);
             const bool kept = durable && host.transport == xtty::host::Transport::Local && host.persist == xtty::host::Persist::Auto;
             std::shared_ptr<x::term::Session> session = std::make_shared<x::term::Session>(kept ? durable(options.session) : factory());

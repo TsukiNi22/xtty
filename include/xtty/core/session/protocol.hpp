@@ -63,7 +63,9 @@ class FrameReader {
 //----------------------------------------------------------------//
 /* PROTOTYPE */
 _hot _nodiscard std::string encode_frame(const xtty::session::FrameType type, std::string_view payload);
-_nodiscard std::string encode_control(const x::app::Value& message);
+// The text of a control message, without the frame
+_nodiscard inline std::string control_text(const x::app::Value& message)   {return message.dump(-1, ' ', false, x::app::Value::error_handler_t::replace);};
+_nodiscard inline std::string encode_control(const x::app::Value& message) {return xtty::session::encode_frame(xtty::session::FrameType::Control, xtty::session::control_text(message));};
 // nullopt: not a JSON object with a text "t"
 _nodiscard std::optional<x::app::Value> parse_control(std::string_view text);
 // The text of a member, "" when absent or not a text

@@ -55,7 +55,12 @@ static constexpr const char* DESCRIPTION =
     "  xtty vault status|create|dissolve|password|keys|add-key|remove-key|load\n"
     "  xtty sftp <host> [ls|get|put|mkdir|rm|rmdir|mv] [paths]\n"
     "  xtty tunnel <host> [L:port:host:port...]  only the forwardings, no shell\n"
-    "  xtty snippet list|add|remove|show|run  the commands kept, {{name:default}} asks a value";
+    "  xtty snippet list|add|remove|show|run  the commands kept, {{name:default}} asks a value\n"
+    "  xtty direct on|off|status             let paired devices reach this computer without SSH\n"
+    "  xtty pair                             the code and QR of a new device, approve it\n"
+    "  xtty devices [trust|untrust|ban|unban|remove <id>]\n"
+    "  xtty login|logout <host>              pair with a direct host, or forget it\n"
+    "  xtty shell-integration bash|zsh|fish  what tells the end of a command";
 
 namespace xtty::cli { // namespace start
 
@@ -80,6 +85,12 @@ static constexpr std::array COMMANDS = {
     xtty::cli::CommandEntry{"sftp", &xtty::cli::sftp_command, true},
     xtty::cli::CommandEntry{"tunnel", &xtty::cli::tunnel_command, true},
     xtty::cli::CommandEntry{"snippet", &xtty::cli::snippet_command},
+    xtty::cli::CommandEntry{"direct", &xtty::cli::direct_command},
+    xtty::cli::CommandEntry{"pair", &xtty::cli::pair_command},
+    xtty::cli::CommandEntry{"devices", &xtty::cli::devices_command},
+    xtty::cli::CommandEntry{"login", &xtty::cli::login_command, true},
+    xtty::cli::CommandEntry{"logout", &xtty::cli::logout_command, true},
+    xtty::cli::CommandEntry{"shell-integration", &xtty::cli::shell_integration_command},
 };
 
 int usage_error(std::string_view usage)

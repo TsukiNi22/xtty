@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#101315">
+    <title>xtty</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/x/x.css">
+    <link rel="stylesheet" href="/vendor/xterm.css">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="/">
+            <img src="/icon.svg" alt="" width="22" height="22">
+            <span>xtty</span>
+            <span class="muted" id="hostName"></span>
+        </a>
+        <span class="badge" id="status" role="status"></span>
+        <span class="grow"></span>
+        <button class="btn ghost" type="button" id="notifyBtn" data-i18n="notify.enable" hidden></button>
+        <button class="btn ghost" type="button" id="langBtn" aria-label="Language">EN</button>
+        <button class="btn ghost" type="button" id="themeBtn" data-i18n="top.theme"></button>
+    </header>
+
+    <main id="main">
+        <section class="view center" id="connectView">
+            <form class="card connect" id="connectForm" autocomplete="off">
+                <div class="card-head"><h1 data-i18n="connect.title"></h1></div>
+                <div class="card-body stack">
+                    <p class="muted" data-i18n="connect.lead"></p>
+                    <label class="field" for="codeInput"><span data-i18n="connect.code"></span>
+                        <input class="input code-input" id="codeInput" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" maxlength="14" placeholder="XXX-XXX-XXX">
+                    </label>
+                    <p class="muted" data-i18n="connect.codeHelp"></p>
+                    <label class="field" for="nameInput"><span data-i18n="connect.name"></span>
+                        <input class="input" id="nameInput" maxlength="64">
+                    </label>
+                    <label class="check"><input type="checkbox" id="rememberInput" checked> <span data-i18n="connect.remember"></span></label>
+                    <div id="fpBox" hidden>
+                        <p class="muted" data-i18n="connect.fingerprint"></p>
+                        <code id="fpText"></code>
+                    </div>
+                    <p class="danger" id="connectError" role="alert" hidden></p>
+                    <div class="row">
+                        <button class="btn primary" type="submit" data-i18n="connect.submit"></button>
+                        <button class="btn ghost" type="button" id="forgetBtn" data-i18n="connect.forget" hidden></button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <section class="view center" id="waitView" hidden>
+            <div class="card connect">
+                <div class="card-body stack">
+                    <h1 id="waitTitle"></h1>
+                    <p class="muted" id="waitText"></p>
+                    <div class="row">
+                        <button class="btn primary" type="button" id="retryBtn" data-i18n="wait.retry" hidden></button>
+                        <button class="btn ghost" type="button" id="backBtn" data-i18n="wait.back"></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="view page" id="listView" hidden>
+            <div class="page-head">
+                <h1 data-i18n="list.title"></h1>
+                <button class="btn ghost" type="button" id="refreshBtn" data-i18n="list.refresh"></button>
+                <button class="btn ghost" type="button" id="leaveBtn" data-i18n="list.disconnect"></button>
+            </div>
+            <form class="row" id="newForm" autocomplete="off">
+                <input class="input" id="newName" value="main" maxlength="64" pattern="[A-Za-z0-9_\-]+" autocapitalize="off" spellcheck="false" data-i18n-label="list.name">
+                <button class="btn primary" type="submit" data-i18n="list.open"></button>
+            </form>
+            <p class="empty" id="listEmpty" data-i18n="list.empty" hidden></p>
+            <ul class="sessions" id="sessionList"></ul>
+        </section>
+
+        <section class="view terminal-view" id="terminalView" hidden>
+            <div class="toolbar">
+                <button class="btn ghost" type="button" id="detachBtn" data-i18n="term.detach"></button>
+                <strong id="sessionName"></strong>
+                <span class="grow"></span>
+                <button class="btn ghost" type="button" id="pasteBtn" data-i18n="term.paste"></button>
+                <button class="btn ghost" type="button" id="keysBtn" aria-pressed="false" data-i18n="term.keys"></button>
+            </div>
+            <div class="screen" id="screen"></div>
+            <div class="keybar" id="keybar" role="toolbar" data-i18n-label="term.keys" hidden></div>
+        </section>
+    </main>
+
+    <script src="/x/x.js"></script>
+    <script src="/vendor/xterm.js"></script>
+    <script src="/vendor/addon-fit.js"></script>
+    <script src="/js/texts.js"></script>
+    <script src="/js/state.js"></script>
+    <script src="/js/notify.js"></script>
+    <script src="/js/terminal.js"></script>
+    <script src="/js/keys.js"></script>
+    <script src="/js/sessions.js"></script>
+    <script src="/js/connect.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>
