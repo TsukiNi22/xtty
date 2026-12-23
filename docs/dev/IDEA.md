@@ -71,19 +71,7 @@ The daemon is the same binary. Over SSH it opens no network port.
 A browser cannot open SSH itself: the web client always goes through an xtty daemon or app.
 
 ## Architecture
-```text
-include/xtty/ and src/xtty/
-  core/        settings, hosts, snippets
-  ssh/         backend interface, openssh/, libssh/
-  session/     daemon/, attach/, share/, record/
-  transfer/    sftp/, forward/
-  vault/
-  platform/{linux,windows}/
-  ui/{tty,gui}/
-web/           xterm.js client
-android/
-tests/         same tree
-```
+See [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Libraries
 
