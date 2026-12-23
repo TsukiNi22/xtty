@@ -68,6 +68,12 @@
     function showConnect(text) {
         clearTimeout(retry);
         app.disconnect();
+        /* A guest has nothing to pair: the reason is all there is to show */
+        if (app.share) {
+            app.status("offline");
+            wait(x.i18n.t("wait.denied"), text || "", true);
+            return;
+        }
         error(text || "");
         x.$("#forgetBtn").hidden = !device();
         app.status("offline");
@@ -95,6 +101,13 @@
     }
 
     async function welcome(message) {
+        if (app.share && message.share) {
+            app.ready = true;
+            attempts = 0;
+            app.status("connected");
+            app.guest(message.share);
+            return;
+        }
         if (secret && hex(await proof("server")) !== String(message.proof || "").toLowerCase()) {
             app.disconnect();
             wait(x.i18n.t("wait.denied"), x.i18n.t("wait.proof"), false);
@@ -127,9 +140,17 @@
             case "attached": app.attached(message.name); break;
             case "detached": break;
             case "exit":
+                if (app.share) {
+                    app.disconnect();
+                    app.status("offline");
+                    wait(x.i18n.t("term.exit", {code: message.code}), "", false);
+                    break;
+                }
                 x.toast(x.i18n.t("term.exit", {code: message.code}));
                 app.openList();
                 break;
+            case "size": app.mirror(message.cols, message.rows); break;
+            case "viewers": app.viewers(message.watching + message.controlling); break;
             case "notify": app.notify(message); break;
             case "error":
                 if (!app.ready) {
@@ -137,7 +158,7 @@
                     break;
                 }
                 x.toast(message.message);
-                if (!app.session) app.openList();
+                if (!app.session && !app.share) app.openList();
                 break;
             default: break;
         }
@@ -148,7 +169,7 @@
 
         app.status("offline");
         /* Without a remembered device a new code is needed: no retry by itself */
-        if (!device()) {
+        if (!device() && !app.share) {
             wait(x.i18n.t("wait.lost"), x.i18n.t("wait.lostText"), true);
             return;
         }
@@ -177,7 +198,7 @@
         nonce = crypto.getRandomValues(new Uint8Array(32));
         const name = x.$("#nameInput").value.trim() || app.os;
 
-        x.store.set("xtty.name", name);
+        if (!app.share) x.store.set("xtty.name", name);
         app.status("connecting");
         wait(x.i18n.t("wait.connecting"), "", false);
 
@@ -186,6 +207,11 @@
         socket.binaryType = "arraybuffer";
         app.socket = socket;
         socket.onopen = () => {
+            if (app.share) {
+                app.send({t: "share", token: app.share});
+                return;
+            }
+
             const known = device();
 
             app.send({t: "hello", v: PROTOCOL, device: known ? known.id : "", nonce: base64(nonce), name, kind: app.kind, os: app.os});
@@ -247,6 +273,9 @@
             history.replaceState(null, "", location.pathname);
         }
         x.$("#forgetBtn").hidden = !device();
-        if (code || device()) app.connect();
+        /* A link to one session: the token stays in the address, after the '#' which is never sent to a server */
+        app.share = new URLSearchParams(location.hash.slice(1)).get("share") || "";
+        x.$("#backBtn").hidden = Boolean(app.share);
+        if (app.share || code || device()) app.connect();
     };
 })(window.xtty);

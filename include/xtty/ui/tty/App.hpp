@@ -22,18 +22,20 @@ File Description:
     //----------------------------------------------------------------//
     /* INCLUDE */
     #define _Attribute
-    #include <utils/utils.hpp>                 // _nodiscard
-    #include "../../core/layout/Workspace.hpp" // xtty::layout::Workspace
-    #include "../../core/session/Panes.hpp"    // xtty::session::Panes
-    #include "SnippetPicker.hpp"               // xtty::tty::SnippetPicker
-    #include "FileBrowser.hpp"                 // xtty::tty::FileBrowser
-    #include "HostPicker.hpp"                  // xtty::tty::HostPicker
-    #include <x/term/tui/Loop.hpp>             // x::term::Loop
-    #include <optional>                        // std::optional
-    #include <cstddef>                         // std::size_t
-    #include <memory>                          // std::unique_ptr
-    #include <string>                          // std::string
-    #include <map>                             // std::map
+    #include <utils/utils.hpp>                  // _nodiscard
+    #include "../../core/snippet/broadcast.hpp" // xtty::snippet::Broadcast
+    #include "../../core/layout/Workspace.hpp"  // xtty::layout::Workspace
+    #include "../../core/session/record.hpp"    // xtty::session::Tape
+    #include "../../core/session/Panes.hpp"     // xtty::session::Panes
+    #include "SnippetPicker.hpp"                // xtty::tty::SnippetPicker
+    #include "FileBrowser.hpp"                  // xtty::tty::FileBrowser
+    #include "HostPicker.hpp"                   // xtty::tty::HostPicker
+    #include <x/term/tui/Loop.hpp>              // x::term::Loop
+    #include <optional>                         // std::optional
+    #include <cstddef>                          // std::size_t
+    #include <memory>                           // std::unique_ptr
+    #include <string>                           // std::string
+    #include <map>                              // std::map
 
 namespace xtty::tty { // namespace start
 
@@ -41,7 +43,7 @@ namespace xtty::tty { // namespace start
 /* CLASS */
 class App {
     private:
-        enum class Confirm {None, Close, Quit, Search, Tunnel};
+        enum class Confirm {None, Close, Quit, Search, Tunnel, Broadcast};
         xtty::context::Context& _context;
         const x::design::Texts& _texts;
         x::term::Loop& _loop;
@@ -51,6 +53,8 @@ class App {
         xtty::session::Panes _panes;
         xtty::tty::HostPicker _picker;
         std::map<xtty::layout::PaneId, std::size_t> _scroll; // rows of history shown
+        std::map<xtty::layout::PaneId, std::unique_ptr<xtty::session::Tape>> _tapes; // the panes recorded
+        xtty::snippet::Broadcast _broadcast; // typed in several panes
         std::unique_ptr<xtty::tty::FileBrowser> _files; // shown while set
         std::unique_ptr<xtty::tty::SnippetPicker> _snippets; // shown while set
         std::optional<xtty::host::Host> _tunnel; // waiting for the answer
@@ -83,6 +87,9 @@ class App {
         void drawMatch_(x::term::Grid& grid, const x::term::Rect& area, const x::term::Vt& screen, const std::size_t scroll);
         void tunnel_(void);
         void openTunnel_(void);
+        void broadcast_(void);
+        void record_(void);
+        _nodiscard std::string note_(const xtty::layout::PaneId pane, const xtty::session::Pane& found, const std::size_t scroll) const;
         // ------------ Function ---------- //
         inline void insert_(void) {this->_snippets = std::make_unique<xtty::tty::SnippetPicker>(this->_context.snippets(), this->_texts);};
     public:

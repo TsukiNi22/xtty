@@ -45,6 +45,15 @@ _nodiscard int connect_command(xtty::context::Context& context, const xtty::cli:
 _nodiscard int attach_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int sessions_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int kill_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int share_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int unshare_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int shares_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int record_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int recordings_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int replay_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int audit_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int status_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int wake_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int daemon_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int vault_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int sftp_command(xtty::context::Context& context, const xtty::cli::Request& request);

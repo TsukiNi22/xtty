@@ -20,9 +20,11 @@ set(SRC
     core/host/HostStore.cpp
     core/host/ssh_config.cpp
     core/host/keys.cpp
+    core/host/status.cpp
     core/transfer/forward.cpp
     core/transfer/sftp.cpp
     core/snippet/Snippet.cpp
+    core/snippet/broadcast.cpp
     core/ssh/command.cpp
     core/layout/Layout.cpp
     core/session/Panes.cpp
@@ -30,6 +32,10 @@ set(SRC
     core/session/protocol.cpp
     core/session/Hub.cpp
     core/session/reports.cpp
+    core/session/share.cpp
+    core/session/record.cpp
+    core/session/audit.cpp
+    core/session/viewers.cpp
     core/session/DaemonPty.cpp
     core/notify/NoticeReader.cpp
     core/direct/DirectLink.cpp

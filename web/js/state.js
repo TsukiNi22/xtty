@@ -13,6 +13,8 @@ window.xtty = window.xtty || {};
     app.ready = false; /* authenticated */
     app.session = ""; /* the session shown */
     app.wanted = ""; /* the session to come back to after a lost connection */
+    app.share = ""; /* the token of the link this page was opened with, no account on the host */
+    app.readOnly = false; /* a link which only shows: the size of the session is kept, nothing is typed */
 
     app.send = function (message) {
         if (app.socket && app.socket.readyState === WebSocket.OPEN) app.socket.send(JSON.stringify(message));

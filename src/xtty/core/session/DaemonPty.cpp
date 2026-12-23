@@ -34,6 +34,8 @@ void DaemonPty::start(const x::term::PtyOptions& options)
     this->_link = this->_open();
     if (this->_link == nullptr)
         throw utils::exception::ErrorException(utils::exception::InternalCode::Process, "the xtty daemon cannot be reached");
+    // The daemon tells the viewers of a session only when there are some
+    if (this->_viewers != nullptr) this->_viewers->set(this->_key, 0);
 
     const std::optional<x::app::Value> answer = this->_link->request({
         {"t", "attach"}, {"name", this->_name}, {"create", true},
@@ -62,9 +64,15 @@ std::size_t DaemonPty::read(std::span<char> out, const std::chrono::milliseconds
                 this->_code.store(xtty::session::number_member(*message, "code", 0, 255, 0));
                 this->_ended.store(true);
             }
+            if (this->_viewers != nullptr && xtty::session::text_member(*message, "t") == "viewers")
+                this->_viewers->set(this->_key, message->value("watching", 0) + message->value("controlling", 0));
         }
     }
-    if (this->_buffer.empty()) return this->_ended.load() ? x::term::IPty::CLOSED : 0;
+    if (this->_buffer.empty()) {
+        if (!this->_ended.load()) return 0;
+        if (this->_viewers != nullptr) this->_viewers->set(this->_key, 0);
+        return x::term::IPty::CLOSED;
+    }
 
     const std::size_t count = std::min(out.size(), this->_buffer.size());
 

@@ -47,6 +47,9 @@ x.i18n.register({
     "term.pasteRefused": {en: "The clipboard cannot be read: paste with the keyboard.", fr: "Le presse-papiers est illisible : collez au clavier."},
     "term.exit": {en: "Session ended (code {code}).", fr: "Session terminée (code {code})."},
 
+    "term.readOnly": {en: "read only", fr: "lecture seule"},
+    "term.viewers": {en: "shared: {count}", fr: "partagé : {count}"},
+
     "notify.enable": {en: "Notify me", fr: "Me notifier"},
     "notify.on": {en: "Notifications are on.", fr: "Notifications activées."},
     "notify.refused": {en: "Notifications are blocked by the browser.", fr: "Notifications bloquées par le navigateur."},

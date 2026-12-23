@@ -49,10 +49,11 @@ xtty::session::Launcher Context::launcher(void) const
     const std::filesystem::path socket = xtty::session::daemon_socket(this->_paths);
     const std::filesystem::path known = this->knownHosts();
 
-    return xtty::session::process_launcher(this->lookup(), {}, [socket](const std::string& name) -> std::unique_ptr<x::term::IPty> {
-        return std::make_unique<xtty::session::DaemonPty>(xtty::session::daemon_opener(socket, true), name);
-    }, [known](const xtty::host::Host& host, const std::string& session) -> std::unique_ptr<x::term::IPty> {
-        return std::make_unique<xtty::session::DaemonPty>(xtty::direct::direct_opener(xtty::direct::target_of(host, known)), session);
+    return xtty::session::process_launcher(this->lookup(), {}, [socket, viewers = this->_viewers](const std::string& name) -> std::unique_ptr<x::term::IPty> {
+        return std::make_unique<xtty::session::DaemonPty>(xtty::session::daemon_opener(socket, true), name, viewers, name);
+    }, [known, viewers = this->_viewers](const xtty::host::Host& host, const std::string& session) -> std::unique_ptr<x::term::IPty> {
+        return std::make_unique<xtty::session::DaemonPty>(xtty::direct::direct_opener(xtty::direct::target_of(host, known)), session,
+            viewers, xtty::session::viewer_key(host, session));
     });
 }
 

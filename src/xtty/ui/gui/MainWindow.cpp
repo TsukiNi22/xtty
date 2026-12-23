@@ -18,15 +18,19 @@ File Description:
 \**************************************************************/
 
 #include "xtty/ui/gui/MainWindow.hpp"
+#include "xtty/core/ssh/command.hpp"
 #include "xtty/core/texts/texts.hpp"
 #include <x/ui/widgets/controls.hpp>
 #include <x/ui/widgets/keyboard.hpp>
 #include <x/ui/widgets/basics.hpp>
 #include <x/ui/theme/Theme.hpp>
+#include <QInputMethodEvent>
 #include <QInputDialog>
 #include <QApplication>
 #include <QMessageBox>
+#include <QStringList>
 #include <QCloseEvent>
+#include <QClipboard>
 #include <QLineEdit>
 #include <QShortcut>
 #include <QSplitter>
@@ -121,6 +125,8 @@ void MainWindow::shortcuts_(void)
         {"Ctrl+Shift+P", [this](void) {this->insert_();}},
         {"Ctrl+Shift+F", [this](void) {this->search_();}},
         {"Ctrl+Shift+U", [this](void) {this->tunnel_();}},
+        {"Ctrl+Shift+A", [this](void) {this->broadcast_();}},
+        {"Ctrl+Shift+S", [this](void) {this->record_();}},
         {"Ctrl+Shift+PgUp", [this](void) {
             if (this->_tabs->count() > 0) this->_tabs->setCurrentIndex((this->_tabs->currentIndex() + this->_tabs->count() - 1) % this->_tabs->count());
         }},
@@ -143,7 +149,8 @@ x::ui::TerminalWidget* MainWindow::create_(const xtty::host::Host& host, const x
 
         widget->setPointSize(this->_context.settings().fontSize);
         widget->setLanguage(this->_texts.language());
-        widget->onTitle([this, pane](const QString&) {this->title_(pane);});
+        widget->onTitle([this](const QString&) {this->labels_();});
+        widget->installEventFilter(this);
         widget->follow(session);
         this->_widgets[pane] = widget;
         return widget;
@@ -153,14 +160,138 @@ x::ui::TerminalWidget* MainWindow::create_(const xtty::host::Host& host, const x
     }
 }
 
-void MainWindow::title_(const xtty::layout::PaneId pane)
+// The title of each tab: its pane, and what happens in any of its panes
+void MainWindow::labels_(void)
 {
-    const auto it = this->_widgets.find(pane);
+    for (int index = 0; index < this->_tabs->count(); ++index) {
+        xtty::layout::PaneId shown = 0;
+        bool recording = false;
+        bool mirrored = false;
+        int viewers = 0;
 
-    if (it == this->_widgets.end()) return;
+        for (const auto &[pane, widget]: this->_widgets) {
+            const xtty::session::Pane* state = this->_panes.find(pane);
 
-    const int index = tab_of(this->_tabs, it->second);
-    if (index >= 0) this->_tabs->setTabText(index, QString::fromStdString(this->_panes.title(pane)));
+            if (state == nullptr || tab_of(this->_tabs, widget) != index) continue;
+            if (shown == 0 || pane == this->_focused) shown = pane;
+            recording = recording || this->_tapes.contains(pane);
+            mirrored = mirrored || (this->_broadcast.on() && std::ranges::find(this->_broadcast.targets(), pane) != this->_broadcast.targets().end());
+            if (state->host.transport == xtty::host::Transport::Direct || state->host.persist == xtty::host::Persist::Auto)
+                viewers = std::max(viewers, this->_context.viewers().count(xtty::session::viewer_key(state->host, state->options.session)));
+        }
+        if (shown == 0) continue;
+
+        QString title = QString::fromStdString(this->_panes.title(shown));
+        if (recording) title.prepend(QString::fromUtf8("\xe2\x97\x8f "));
+        if (mirrored) title.prepend(QString::fromUtf8("\xe2\x87\x89 "));
+        if (viewers > 0) title += " [" + QString::number(viewers) + "]";
+        if (this->_tabs->tabText(index) != title) this->_tabs->setTabText(index, title);
+    }
+}
+
+// The list of the panes is shown and confirmed before anything is sent to them
+void MainWindow::broadcast_(void)
+{
+    if (this->_broadcast.on()) {
+        this->_broadcast.stop();
+        this->labels_();
+        return;
+    }
+
+    std::vector<xtty::layout::PaneId> panes;
+    QStringList names;
+
+    for (const auto &[pane, widget]: this->_widgets) {
+        if (tab_of(this->_tabs, widget) != this->_tabs->currentIndex() || !running(this->_panes.find(pane))) continue;
+        panes.push_back(pane);
+        names.append(QString::number(panes.size()) + ". " + QString::fromStdString(this->_panes.title(pane)));
+    }
+    if (!this->_broadcast.ask(std::move(panes))) {
+        x::ui::show_toast(this, x::ui::translate(this->_texts, "broadcast.alone"));
+        return;
+    }
+    if (x::ui::confirm(this, this->_texts, x::ui::translate(this->_texts, "broadcast.title"), names.join('\n'), false))
+        this->_broadcast.confirm();
+    else
+        this->_broadcast.stop();
+    this->labels_();
+}
+
+void MainWindow::record_(void)
+{
+    const xtty::layout::PaneId pane = this->_focused;
+    const xtty::session::Pane* found = this->_panes.find(pane);
+
+    if (this->_tapes.contains(pane)) {
+        const std::string file = this->_tapes.at(pane)->file().string();
+
+        this->_tapes.erase(pane);
+        x::ui::show_toast(this, QString::fromStdString(this->_texts.get("record.saved", {{"file", file}})));
+    } else if (running(found)) {
+        const std::string name = xtty::ssh::is_session_name(found->host.name) ? found->host.name : std::string("pane");
+
+        try {
+            this->_tapes.emplace(pane, std::make_unique<xtty::session::Tape>(found->session,
+                xtty::session::cast_file(this->_context.paths().data() / "recordings", name), name));
+        } catch (const std::exception& error) {
+            x::ui::show_toast(this, error.what(), x::ui::Tone::Danger, 8000);
+        }
+    }
+    this->labels_();
+}
+
+// Every target gets the key encoded for its own program; false: this key stays for the widget
+bool MainWindow::mirror_(const xtty::layout::PaneId pane, const QKeyEvent& key)
+{
+    const bool shift = key.modifiers() & Qt::ShiftModifier;
+    const bool ctrl = key.modifiers() & Qt::ControlModifier;
+
+    // History, copy and the ways out concern this pane alone
+    if (shift && (key.key() == Qt::Key_PageUp || key.key() == Qt::Key_PageDown)) return false;
+    if (ctrl && (key.key() == Qt::Key_Tab || key.key() == Qt::Key_Backtab || (shift && key.key() == Qt::Key_C))) return false;
+
+    const bool pasted = (ctrl && shift && key.key() == Qt::Key_V) || (shift && key.key() == Qt::Key_Insert);
+    const std::optional<x::term::Key> typed = x::ui::to_term_key(key);
+    if (!pasted && !typed.has_value()) return false;
+
+    const std::string text = pasted ? QApplication::clipboard()->text().toStdString() : std::string();
+    for (const xtty::layout::PaneId target: this->_broadcast.route(pane)) {
+        const xtty::session::Pane* state = this->_panes.find(target);
+        std::string bytes;
+
+        if (!running(state)) continue;
+        state->session->inspect([&](const x::term::Vt& screen) {
+            bytes = pasted ? x::term::encode_paste(text, screen.modes()) : x::term::encode_key(*typed, screen.modes());
+        });
+        if (!bytes.empty()) state->session->write(bytes);
+    }
+    return true;
+}
+
+void MainWindow::mirrorText_(const xtty::layout::PaneId pane, const std::string& text)
+{
+    for (const xtty::layout::PaneId target: this->_broadcast.route(pane)) {
+        const xtty::session::Pane* state = this->_panes.find(target);
+
+        if (running(state)) state->session->write(text);
+    }
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (!this->_broadcast.on() || (event->type() != QEvent::KeyPress && event->type() != QEvent::InputMethod))
+        return QMainWindow::eventFilter(watched, event);
+    for (const auto &[pane, widget]: this->_widgets) {
+        if (widget != watched || std::ranges::find(this->_broadcast.targets(), pane) == this->_broadcast.targets().end()) continue;
+        if (event->type() == QEvent::KeyPress)
+            return this->mirror_(pane, *static_cast<const QKeyEvent*>(event));
+        // A composed character (dead keys, input methods); the preview stays in this pane
+        const std::string text = static_cast<const QInputMethodEvent*>(event)->commitString().toStdString();
+        if (text.empty()) break;
+        this->mirrorText_(pane, text);
+        return true;
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::focusPane_(const xtty::layout::PaneId pane)
@@ -232,7 +363,10 @@ void MainWindow::close_(const xtty::layout::PaneId pane)
     x::ui::TerminalWidget* widget = it->second;
     QSplitter* parent = this->_tabs->indexOf(widget) >= 0 ? nullptr : qobject_cast<QSplitter*>(widget->parentWidget());
 
+    widget->removeEventFilter(this);
     widget->unfollow();
+    this->_tapes.erase(pane);
+    this->_broadcast.remove(pane);
     (void)this->_panes.close(pane);
     this->_widgets.erase(it);
     if (parent == nullptr) {
@@ -269,6 +403,8 @@ void MainWindow::reconnect_(void)
 
     if (it == this->_widgets.end() || running(this->_panes.find(this->_focused))) return;
     try {
+        // The recording was of the connection that ended
+        this->_tapes.erase(this->_focused);
         it->second->unfollow();
         it->second->clear();
         it->second->follow(this->_panes.reopen(this->_focused, it->second->vt().size()));
@@ -281,6 +417,8 @@ void MainWindow::tick_(void)
 {
     std::vector<xtty::layout::PaneId> ended;
 
+    for (auto &[_, tape]: this->_tapes)
+        tape->pull();
     for (const auto &[pane, state]: this->_panes.all()) {
         if (!state.session) continue;
         const std::optional<int> code = state.session->exitCode();
@@ -295,6 +433,7 @@ void MainWindow::tick_(void)
     }
     for (const xtty::layout::PaneId pane: ended)
         this->close_(pane);
+    this->labels_();
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)

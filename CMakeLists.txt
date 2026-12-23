@@ -13,7 +13,7 @@ set(TARGET xtty)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++)
 endif()
-project(${TARGET} VERSION 0.4.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.5.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -72,6 +72,7 @@ set(SRC_CORE
     src/xtty/core/host/HostStore.cpp
     src/xtty/core/host/ssh_config.cpp
     src/xtty/core/host/keys.cpp
+    src/xtty/core/host/status.cpp
 
     ## SSH and forwards
     src/xtty/core/ssh/command.cpp
@@ -79,6 +80,7 @@ set(SRC_CORE
     src/xtty/core/transfer/sftp.cpp
     src/xtty/core/transfer/Browser.cpp
     src/xtty/core/snippet/Snippet.cpp
+    src/xtty/core/snippet/broadcast.cpp
 
     ## Sessions and panes
     src/xtty/core/layout/Layout.cpp
@@ -86,6 +88,7 @@ set(SRC_CORE
     src/xtty/core/session/launch.cpp
     src/xtty/core/session/Panes.cpp
     src/xtty/core/session/history.cpp
+    src/xtty/core/session/record.cpp
 
     ## Direct mode and notifications
     src/xtty/core/direct/DirectLink.cpp
@@ -99,6 +102,9 @@ set(SRC_CORE
     src/xtty/core/session/link.cpp
     src/xtty/core/session/DaemonPty.cpp
     src/xtty/core/session/reports.cpp
+    src/xtty/core/session/share.cpp
+    src/xtty/core/session/audit.cpp
+    src/xtty/core/session/viewers.cpp
 
     ## Vault
     src/xtty/core/vault/Vault.cpp
@@ -141,6 +147,8 @@ set(SRC_FRONT
     src/xtty/ui/cli/vault.cpp
     src/xtty/ui/cli/transfer.cpp
     src/xtty/ui/cli/snippets.cpp
+    src/xtty/ui/cli/sharing.cpp
+    src/xtty/ui/cli/status.cpp
 )
 
 set(SRC_GUI

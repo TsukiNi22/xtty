@@ -27,8 +27,10 @@ File Description:
 #include <QPushButton>
 #include <optional>
 #include <utility>
+#include <chrono>
 #include <string>
 #include <vector>
+#include <QMenu>
 
 namespace xtty::gui { // namespace start
 
@@ -40,6 +42,7 @@ HostPanel::HostPanel(xtty::context::Context& context, const x::design::Texts& te
     QPushButton* add = x::ui::make_button(x::ui::translate(texts, "hint.add"), x::ui::ButtonKind::Normal, std::nullopt, this);
     QPushButton* remove = x::ui::make_button(x::ui::translate(texts, "hint.remove"), x::ui::ButtonKind::Normal, std::nullopt, this);
     QPushButton* import = x::ui::make_button(x::ui::translate(texts, "hint.import"), x::ui::ButtonKind::Normal, std::nullopt, this);
+    QPushButton* status = x::ui::make_button(x::ui::translate(texts, "hint.status"), x::ui::ButtonKind::Normal, std::nullopt, this);
 
     this->_filter = new QLineEdit(this);
     this->_filter->setPlaceholderText(x::ui::translate(texts, "hosts.filter"));
@@ -49,6 +52,7 @@ HostPanel::HostPanel(xtty::context::Context& context, const x::design::Texts& te
     actions->addWidget(add);
     actions->addWidget(remove);
     actions->addWidget(import);
+    actions->addWidget(status);
     layout->addWidget(this->_filter);
     layout->addWidget(this->_list, 1);
     layout->addLayout(actions);
@@ -63,6 +67,9 @@ HostPanel::HostPanel(xtty::context::Context& context, const x::design::Texts& te
     QObject::connect(add, &QPushButton::clicked, this, [this](void) {this->add_();});
     QObject::connect(remove, &QPushButton::clicked, this, [this](void) {this->remove_();});
     QObject::connect(import, &QPushButton::clicked, this, [this](void) {this->import_();});
+    QObject::connect(status, &QPushButton::clicked, this, [this](void) {this->check_();});
+    this->_list->setContextMenuPolicy(Qt::CustomContextMenu);
+    QObject::connect(this->_list, &QListWidget::customContextMenuRequested, this, [this](const QPoint& at) {this->menu_(at);});
     this->refresh();
 }
 
@@ -83,6 +90,9 @@ void HostPanel::refresh(void)
         QString label = QString::fromStdString(host.name);
         if (host.transport != xtty::host::Transport::Local)
             label += "  -  " + QString::fromStdString(xtty::host::destination_text(host));
+        const auto reach = this->_reach.find(host.name);
+        if (reach != this->_reach.end() && reach->second != xtty::host::Reach::Unknown)
+            label += "  -  " + QString::fromStdString(std::string(xtty::host::reach_name(reach->second)));
         this->_list->addItem(label);
     }
     if (!this->_shown.empty()) this->_list->setCurrentRow(0);
@@ -153,6 +163,46 @@ void HostPanel::import_(void)
         x::ui::show_toast(this->window(), error.what(), x::ui::Tone::Danger);
     }
     this->refresh();
+}
+
+// Off the interface: a host which does not answer takes the whole timeout
+void HostPanel::check_(void)
+{
+    const std::vector<xtty::host::Host> hosts = this->_shown;
+
+    this->_check = std::jthread([this, hosts](void) {
+        const std::vector<xtty::host::Reach> answers = xtty::host::reach_all(hosts, std::chrono::seconds(2));
+
+        QMetaObject::invokeMethod(this, [this, hosts, answers](void) {
+            for (std::size_t i = 0; i < hosts.size() && i < answers.size(); ++i)
+                this->_reach[hosts[i].name] = answers[i];
+            this->refresh();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void HostPanel::menu_(const QPoint& at)
+{
+    QListWidgetItem* item = this->_list->itemAt(at);
+
+    if (item == nullptr) return;
+    this->_list->setCurrentItem(item);
+
+    const std::optional<xtty::host::Host> host = this->selected();
+    if (!host.has_value() || host->mac.empty()) return;
+
+    QMenu menu(this);
+    const QAction* wake = menu.addAction(x::ui::translate(this->_texts, "hint.wake"));
+    if (menu.exec(this->_list->mapToGlobal(at)) != wake) return;
+    try {
+        const std::optional<xtty::host::Mac> mac = xtty::host::parse_mac(host->mac);
+
+        if (!mac.has_value()) return;
+        xtty::host::wake(*mac);
+        x::ui::show_toast(this->window(), QString::fromStdString(this->_texts.get("wake.sent", {{"name", host->name}})));
+    } catch (const std::exception& error) {
+        x::ui::show_toast(this->window(), error.what(), x::ui::Tone::Danger);
+    }
 }
 
 } // namespace end

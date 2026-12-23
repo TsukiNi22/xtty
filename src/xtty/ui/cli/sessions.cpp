@@ -46,6 +46,18 @@ struct Ending {
     std::string message; // written by the receiving thread before done
 };
 
+// The title of the terminal says who else follows the session: nothing is drawn over the program
+static std::string viewers_title(const std::string& name, const x::app::Value& message)
+{
+    const int watching = message.value("watching", 0);
+    const int controlling = message.value("controlling", 0);
+    std::string title = name;
+
+    if (watching > 0) title += " - " + std::to_string(watching) + " watching";
+    if (controlling > 0) title += " - " + std::to_string(controlling) + " typing";
+    return "\x1b]2;" + title + "\a";
+}
+
 // Writes what the daemon sends until the session ends
 static void show(const std::stop_token stop, xtty::session::DaemonLink& link, xtty::platform::RawConsole& console, xtty::cli::Ending& ending)
 {
@@ -67,6 +79,10 @@ static void show(const std::stop_token stop, xtty::session::DaemonLink& link, xt
         const std::optional<x::app::Value> message = xtty::session::parse_control(frame->payload);
 
         if (!message.has_value()) continue;
+        if (xtty::session::text_member(*message, "t") == "viewers") {
+            console.write(viewers_title(xtty::session::text_member(*message, "name"), *message));
+            continue;
+        }
         if (xtty::session::text_member(*message, "t") == "error") ending.message = xtty::session::text_member(*message, "message");
         else if (xtty::session::text_member(*message, "t") == "exit") ending.message = "session ended";
         else continue;

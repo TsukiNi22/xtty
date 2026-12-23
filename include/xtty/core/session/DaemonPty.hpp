@@ -23,6 +23,7 @@ File Description:
     /* INCLUDE */
     #define _Attribute
     #include <utils/utils.hpp>     // _cold, _hot, _nodiscard
+    #include "viewers.hpp"         // xtty::session::ViewerBoard
     #include "link.hpp"            // xtty::session::ILink, xtty::session::LinkOpener
     #include <x/term/pty/IPty.hpp> // x::term::IPty
     #include <atomic>              // std::atomic
@@ -44,6 +45,8 @@ class DaemonPty final: public x::term::IPty {
         std::atomic<std::thread::id> _reader;
         std::atomic<bool> _ended = false;
         std::atomic<int> _code = 0;
+        std::shared_ptr<xtty::session::ViewerBoard> _viewers;
+        std::string _key; // of the board
     public:
         // ---------- Pre-Function -------- //
         _cold void start(const x::term::PtyOptions& options) override;
@@ -55,8 +58,8 @@ class DaemonPty final: public x::term::IPty {
         _nodiscard std::optional<int> exitCode(void) override {return this->_ended.load() ? std::optional<int>(this->_code.load()) : std::nullopt;};
         _nodiscard long long pid(void) const override         {return -1;};
         // ---------- Constructor --------- //
-        DaemonPty(xtty::session::LinkOpener open, std::string name)
-        : _open{std::move(open)}, _name{std::move(name)}
+        DaemonPty(xtty::session::LinkOpener open, std::string name, std::shared_ptr<xtty::session::ViewerBoard> viewers = nullptr, std::string key = "")
+        : _open{std::move(open)}, _name{std::move(name)}, _viewers{std::move(viewers)}, _key{std::move(key)}
         { /* Nothing */ };
 };
 

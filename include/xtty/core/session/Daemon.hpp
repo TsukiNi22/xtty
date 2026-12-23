@@ -26,6 +26,7 @@ File Description:
     #include "../../platform/local_socket.hpp" // xtty::platform::LocalListener
     #include "../direct/DirectServer.hpp"      // xtty::direct::DirectServer, xtty::direct::ServerConfig
     #include "Hub.hpp"                         // xtty::session::Hub
+    #include <x/app/log/AuditLog.hpp>          // x::app::AuditLog
     #include <x/net/loop/Loop.hpp>             // x::net::Loop
     #include <filesystem>                      // std::filesystem::path
     #include <functional>                      // std::function
@@ -53,6 +54,9 @@ struct DaemonOptions {
     bool keep = false; // stays without session and client
     xtty::session::DirectSource direct;
     std::chrono::seconds notifyAfter{10}; // a command longer than this tells its end, 0: never
+    std::filesystem::path data;           // audit log, recordings and transcripts, empty: none of them
+    bool transcripts = false;             // every session is recorded
+    int transcriptDays = 14;
 };
 
 //----------------------------------------------------------------//
@@ -66,6 +70,8 @@ class Daemon {
         std::atomic<bool> _pumping = false;
         std::atomic<bool> _stopping = false;
         std::atomic<bool> _idle = true;
+        std::unique_ptr<x::app::AuditLog> _log; // before the hub, which writes in it
+        std::filesystem::path _recordings;
         xtty::session::Hub _hub;
         std::map<xtty::session::PeerId, std::shared_ptr<xtty::session::LocalPeer>> _peers;
         std::set<xtty::session::PeerId> _watching; // show the pairing, asked to approve
@@ -80,7 +86,11 @@ class Daemon {
         _hot void receive_(const xtty::session::PeerId id, xtty::session::LocalPeer& peer);
         // What only the user of this computer may ask; false: a message of the hub
         _cold _nodiscard bool local_(const xtty::session::PeerId id, xtty::session::LocalPeer& peer, const x::app::Value& message);
+        _cold void pairing_(const xtty::session::PeerId id, xtty::session::LocalPeer& peer, const std::string& kind, const x::app::Value& message);
+        _cold void share_(xtty::session::LocalPeer& peer, const std::string& kind, const x::app::Value& message);
+        _cold void record_(xtty::session::LocalPeer& peer, const x::app::Value& message);
         _cold void listen_(void);
+        _cold void files_(const xtty::session::DaemonOptions& options);
         _cold _nodiscard bool watchers_(const x::app::Value& message);
         void drop_(const xtty::session::PeerId id);
         void wake_(void);

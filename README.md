@@ -12,6 +12,7 @@ Planned:
 - **Durable sessions:** detach, lose the network, resume
 - **Work:** tabs, splits, SFTP, tunnels, snippets
 - **Sharing:** watch or take over a session, audit log
+- **Several hosts:** type once into many panes, see which answer, wake them
 
 ## Usage
 ```bash
@@ -30,12 +31,18 @@ xtty vault create                           # encrypt the address book
 xtty pair                                   # open this computer to a phone or a browser
 xtty login box                              # pair with a computer without SSH
 eval "$(xtty shell-integration bash)"       # be told when long commands end
+xtty share build                            # a link to watch a session, --control to type
+xtty record build                           # asciinema recording, `record stop build` ends it
+xtty replay build.cast                      # play it back
+xtty audit                                  # who did what on the sessions
+xtty status                                 # which hosts answer
+xtty wake nas                               # Wake-on-LAN, set with `host add --mac`
 xtty --doctor                               # what is missing on this computer
 ```
 
-In the terminal interface the commands follow a prefix, `Ctrl+Q` by default: `Ctrl+Q` then `?` lists them.
+In the terminal interface the commands follow a prefix, `Ctrl+Q` by default: `Ctrl+Q` then `?` lists them, `b` types in every pane, `R` records.
 
-In the window (`xtty -g`): `Ctrl+Shift+B` files of the host, `+P` snippets, `+F` search in the history, `+U` tunnel.
+In the window (`xtty -g`): `Ctrl+Shift+B` files of the host, `+P` snippets, `+F` search in the history, `+U` tunnel, `+A` type in every pane, `+S` record.
 
 ## Documentation
 - [Idea](docs/dev/IDEA.md)

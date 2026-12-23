@@ -22,9 +22,11 @@ File Description:
 #include <utils/utils.hpp>
 #include "xtty/core/session/protocol.hpp"
 #include "xtty/core/session/Daemon.hpp"
+#include "xtty/core/ssh/command.hpp"
 #include "xtty/platform/process.hpp"
 #include <x/term/pty/Pty.hpp>
 #include <algorithm>
+#include <iostream>
 #include <chrono>
 #include <string>
 #include <memory>
@@ -59,6 +61,11 @@ class LocalPeer final: public xtty::session::IPeer {
         { /* Nothing */ };
 };
 
+static void fail(xtty::session::LocalPeer& peer, const std::string& message)
+{
+    peer.control({{"t", "error"}, {"message", message}});
+}
+
 void LocalPeer::send_(const std::string& frame)
 {
     if (this->_broken) return;
@@ -83,6 +90,26 @@ Daemon::Daemon(const std::filesystem::path& socket, xtty::session::PtyFactory fa
 : _listener{socket}, _hub{std::move(factory), [this](void) {this->wake_();}}, _source{options.direct}
 {
     this->_hub.notifyAfter(options.notifyAfter);
+    if (!options.data.empty()) this->files_(options);
+}
+
+// The audit log, the folders of the recordings and what is too old in them
+void Daemon::files_(const xtty::session::DaemonOptions& options)
+{
+    const std::filesystem::path transcripts = options.data / "transcripts";
+
+    this->_recordings = options.data / "recordings";
+    this->_log = std::make_unique<x::app::AuditLog>(options.data / "audit");
+    this->_hub.audit([log = this->_log.get()](const std::string& category, const std::string& session, const std::string& message) {
+        // A full disk must not end the sessions
+        try {
+            (void)log->write(x::app::Level::Info, category, session, message);
+        } catch (const std::exception& e) {
+            std::cerr << "xtty: audit log: " << e.what() << std::endl;
+        }
+    });
+    (void)xtty::session::prune_casts(transcripts, options.transcriptDays, std::filesystem::file_time_type::clock::now());
+    if (options.transcripts) this->_hub.transcripts(transcripts);
 }
 
 Daemon::~Daemon()
@@ -141,27 +168,79 @@ bool Daemon::local_(const xtty::session::PeerId id, xtty::session::LocalPeer& pe
     } else if (kind == "direct") {
         this->listen_();
         peer.control({{"t", "direct"}, {"enabled", this->_direct != nullptr}, {"error", this->_directError}});
-    } else if (kind != "pair" && kind != "devices" && kind != "device" && kind != "approve") {
-        return false;
-    } else if (this->_direct == nullptr) {
-        peer.control({{"t", "error"}, {"message", this->_directError.empty() ? std::string("the direct mode is off") : this->_directError}});
-    } else if (kind == "pair") {
+    } else if (kind == "share" || kind == "unshare" || kind == "shares") this->share_(peer, kind, message);
+    else if (kind == "record") this->record_(peer, message);
+    else if (kind == "pair" || kind == "devices" || kind == "device" || kind == "approve") this->pairing_(id, peer, kind, message);
+    else return false;
+    return true;
+}
+
+// The direct mode serves the devices and the links
+void Daemon::pairing_(const xtty::session::PeerId id, xtty::session::LocalPeer& peer, const std::string& kind, const x::app::Value& message)
+{
+    if (this->_direct == nullptr) return fail(peer, this->_directError.empty() ? std::string("the direct mode is off") : this->_directError);
+    if (kind == "pair") {
         this->_watching.insert(id);
         peer.control(this->_direct->pairing());
     } else if (kind == "devices") {
         peer.control(this->_direct->devices());
     } else if (kind == "device") {
-        if (this->_direct->act(xtty::session::text_member(message, "action"), xtty::session::text_member(message, "id")))
-            peer.control({{"t", "ok"}});
-        else
-            peer.control({{"t", "error"}, {"message", "no such device"}});
+        if (!this->_direct->act(xtty::session::text_member(message, "action"), xtty::session::text_member(message, "id")))
+            return fail(peer, "no such device");
+        peer.control({{"t", "ok"}});
     } else {
         const bool yes = message.value("yes", false);
         const bool trust = message.value("trust", false);
 
         this->_direct->approve(static_cast<std::uint64_t>(xtty::session::number_member(message, "id", 1, 1'000'000'000, 0)), yes, trust);
     }
-    return true;
+}
+
+void Daemon::share_(xtty::session::LocalPeer& peer, const std::string& kind, const x::app::Value& message)
+{
+    const std::string name = xtty::session::text_member(message, "name");
+
+    if (kind == "shares") return peer.control({{"t", "shares"}, {"list", this->_hub.shares()}});
+    if (kind == "unshare") {
+        if (!this->_hub.unshare(name)) return fail(peer, "this session is not shared");
+        return peer.control({{"t", "ok"}});
+    }
+    // A link without a server to open it would be a promise not kept
+    if (this->_direct == nullptr)
+        return fail(peer, this->_directError.empty() ? std::string("a link needs the direct mode: xtty direct on") : this->_directError);
+
+    const std::optional<xtty::session::Share> share = this->_hub.share(name, message.value("control", false));
+
+    if (!share.has_value()) return fail(peer, "no session named " + name);
+
+    x::app::Value answer = this->_direct->link(share->token);
+
+    answer["control"] = share->control;
+    peer.control(answer);
+}
+
+void Daemon::record_(xtty::session::LocalPeer& peer, const x::app::Value& message)
+{
+    const std::string name = xtty::session::text_member(message, "name");
+
+    if (message.value("stop", false)) {
+        const std::optional<std::filesystem::path> file = this->_hub.stopRecording(name);
+
+        if (!file.has_value()) return fail(peer, "this session is not recorded");
+        return peer.control({{"t", "record"}, {"file", file->string()}, {"stopped", true}});
+    }
+
+    std::filesystem::path file = xtty::session::text_member(message, "file");
+
+    if (!xtty::ssh::is_session_name(name)) return fail(peer, "no session of this name");
+    if (file.empty() && this->_recordings.empty()) return fail(peer, "no folder for the recordings");
+    if (file.empty()) file = xtty::session::cast_file(this->_recordings, name);
+    try {
+        if (!this->_hub.record(name, file)) return fail(peer, "no session named " + name + ", or recorded already");
+    } catch (const std::exception& e) {
+        return fail(peer, e.what());
+    }
+    peer.control({{"t", "record"}, {"file", file.string()}});
 }
 
 // Called from the threads of the sessions: many outputs make one pump

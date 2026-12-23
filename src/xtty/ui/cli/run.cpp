@@ -51,6 +51,14 @@ static constexpr const char* DESCRIPTION =
     "  xtty attach [--create] [name]         follow a durable session (ctrl+\\ detaches)\n"
     "  xtty sessions                         the sessions of the daemon\n"
     "  xtty kill <name>                      end a session\n"
+    "  xtty share <session> [--control]      a link to watch the session, or to type in it\n"
+    "  xtty unshare <session> | shares       end the links, list them\n"
+    "  xtty record <session> [file]          asciinema recording, `record stop <session>` ends it\n"
+    "  xtty recordings                       the recordings and transcripts kept\n"
+    "  xtty replay <file> [--speed N]        play a recording (--idle: longest pause in seconds)\n"
+    "  xtty audit [--count N]                who did what on the sessions\n"
+    "  xtty status [hosts...]                which hosts answer\n"
+    "  xtty wake <host>                      Wake-on-LAN\n"
     "  xtty daemon run|start|stop|status|enable|disable\n"
     "  xtty vault status|create|dissolve|password|keys|add-key|remove-key|load\n"
     "  xtty sftp <host> [ls|get|put|mkdir|rm|rmdir|mv] [paths]\n"
@@ -80,6 +88,15 @@ static constexpr std::array COMMANDS = {
     xtty::cli::CommandEntry{"attach", &xtty::cli::attach_command},
     xtty::cli::CommandEntry{"sessions", &xtty::cli::sessions_command},
     xtty::cli::CommandEntry{"kill", &xtty::cli::kill_command},
+    xtty::cli::CommandEntry{"share", &xtty::cli::share_command},
+    xtty::cli::CommandEntry{"unshare", &xtty::cli::unshare_command},
+    xtty::cli::CommandEntry{"shares", &xtty::cli::shares_command},
+    xtty::cli::CommandEntry{"record", &xtty::cli::record_command},
+    xtty::cli::CommandEntry{"recordings", &xtty::cli::recordings_command},
+    xtty::cli::CommandEntry{"replay", &xtty::cli::replay_command},
+    xtty::cli::CommandEntry{"audit", &xtty::cli::audit_command},
+    xtty::cli::CommandEntry{"status", &xtty::cli::status_command, true},
+    xtty::cli::CommandEntry{"wake", &xtty::cli::wake_command, true},
     xtty::cli::CommandEntry{"daemon", &xtty::cli::daemon_command},
     xtty::cli::CommandEntry{"vault", &xtty::cli::vault_command},
     xtty::cli::CommandEntry{"sftp", &xtty::cli::sftp_command, true},

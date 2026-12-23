@@ -47,7 +47,7 @@
     }
 
     app.fitTerminal = function () {
-        if (!term || x.$("#terminalView").hidden) return;
+        if (!term || app.readOnly || x.$("#terminalView").hidden) return;
         fit.fit();
     };
 
@@ -61,6 +61,12 @@
     app.resetTerminal = function () {
         if (!term) create();
         term.reset();
+        term.options.disableStdin = app.readOnly;
+    };
+
+    /* A read only link: the screen has the size of the session, scrolled when it is larger */
+    app.mirror = function (cols, rows) {
+        if (term && app.readOnly) term.resize(cols, rows);
     };
 
     app.write = function (bytes) {
@@ -75,10 +81,11 @@
 
     /* What the keyboard or the keys bar types, after the armed modifiers */
     app.type = function (data) {
+        if (app.readOnly) return;
         app.sendBytes(encoder.encode(app.modified ? app.modified(data) : data));
     };
 
     app.paste = function (text) {
-        if (term && text) term.paste(text);
+        if (term && text && !app.readOnly) term.paste(text);
     };
 })(window.xtty);

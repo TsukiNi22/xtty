@@ -21,6 +21,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xtty/core/host/ssh_config.hpp"
+#include "xtty/core/host/status.hpp"
 #include "xtty/ui/cli/commands.hpp"
 #include "xtty/core/host/keys.hpp"
 #include <x/app/process/Command.hpp>
@@ -76,7 +77,10 @@ static int add_host(xtty::context::Context& context, const xtty::cli::Request& r
     if (request.has("jump")) host.jumps = request.values("jump");
     if (request.has("forward")) host.forwards = request.values("forward");
     if (request.has("tag")) host.tags = request.values("tag");
-    if (request.has("mac")) host.mac = request.value("mac");
+    if (request.has("mac")) {
+        if (!xtty::host::parse_mac(request.value("mac")).has_value()) return xtty::cli::usage_error("xtty host add <name> --mac aa:bb:cc:dd:ee:ff");
+        host.mac = request.value("mac");
+    }
     if (request.has("command")) host.command = request.value("command");
     if (request.has("persist") || context.settings().persist) host.persist = xtty::host::Persist::Auto;
     context.hosts().put(host);

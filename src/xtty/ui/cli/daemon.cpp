@@ -138,6 +138,9 @@ int daemon_command(xtty::context::Context& context, const xtty::cli::Request& re
         options.keep = request.has("keep");
         options.direct = direct_source(context.settingsFile(), context.paths().data() / "direct");
         options.notifyAfter = std::chrono::seconds(context.settings().notifySeconds);
+        options.data = context.paths().data();
+        options.transcripts = context.settings().transcripts;
+        options.transcriptDays = context.settings().transcriptDays;
         xtty::session::run_daemon(socket, options);
         return 0;
     }

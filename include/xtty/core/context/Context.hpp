@@ -26,6 +26,7 @@ File Description:
     #include "../settings/Settings.hpp" // xtty::settings::Settings
     #include "../transfer/Browser.hpp"  // xtty::transfer::Browser
     #include "../snippet/Snippet.hpp"   // xtty::snippet::SnippetStore
+    #include "../session/viewers.hpp"   // xtty::session::ViewerBoard
     #include "../host/HostStore.hpp"    // xtty::host::HostStore, FileStorage
     #include "../session/launch.hpp"    // xtty::session::Launcher
     #include "../vault/Vault.hpp"       // xtty::vault::Vault
@@ -49,6 +50,7 @@ class Context {
         xtty::host::FileStorage _snippetFile;
         xtty::snippet::SnippetStore _snippets;
         xtty::settings::Settings _settings;
+        std::shared_ptr<xtty::session::ViewerBoard> _viewers = std::make_shared<xtty::session::ViewerBoard>(); // shared with the reading threads
     public:
         // ---------- Pre-Function -------- //
         // Settings and hosts; a damaged file throws, nothing is overwritten
@@ -71,6 +73,7 @@ class Context {
         _nodiscard inline xtty::settings::Settings& settings(void)                                                                                                {return this->_settings;};
         _nodiscard inline xtty::snippet::SnippetStore& snippets(void)                                                                                             {return this->_snippets;};
         _nodiscard inline xtty::vault::Vault& vault(void)                                                                                                         {return this->_vault;};
+        _nodiscard inline const xtty::session::ViewerBoard& viewers(void) const                                                                                   {return *this->_viewers;};
         // The address book waits for the password of the vault
         _nodiscard inline bool locked(void) const                     {return this->_vault.exists() && !this->_vault.unlocked();};
         _nodiscard inline std::filesystem::path vaultFile(void) const {return this->_paths.data() / "vault.json";};

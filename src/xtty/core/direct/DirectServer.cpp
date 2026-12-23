@@ -43,6 +43,12 @@ static constexpr std::chrono::milliseconds TICK{50};
 static constexpr std::chrono::seconds AUTH_TIMEOUT{30};
 static constexpr std::chrono::seconds APPROVAL_TIMEOUT{60};
 
+static void turn_away(x::net::WebSocket& socket, const std::string& reason)
+{
+    socket.sendText(xtty::session::control_text({{"t", "denied"}, {"reason", reason}}));
+    socket.close(1008, "denied");
+}
+
 // A device of the direct mode, followed by the hub
 class DirectPeer final: public xtty::session::IPeer {
     private:
@@ -52,6 +58,7 @@ class DirectPeer final: public xtty::session::IPeer {
         _hot void output(std::string_view bytes) override;
         // ------------ Function ---------- //
         void control(const x::app::Value& message) override {this->_socket->sendText(xtty::session::control_text(message));};
+        _cold void end(const std::string& reason) override  {turn_away(*this->_socket, reason);};
         _nodiscard bool congested(void) const override      {return !this->_socket->isOpen() || this->_socket->pendingBytes() > CONGESTED;};
         // ---------- Constructor --------- //
         explicit DirectPeer(std::shared_ptr<x::net::WebSocket> socket): _socket{std::move(socket)} { /* Nothing */ };
@@ -210,6 +217,8 @@ void DirectServer::text_(const std::uint64_t id, std::string_view text)
             if (visitor.peer.has_value()) this->_hub.handle(*visitor.peer, *message);
         } else if (visitor.state == State::Hello && kind == "hello") {
             this->hello_(id, visitor, *message);
+        } else if (visitor.state == State::Hello && kind == "share") {
+            this->share_(visitor, *message);
         } else if (visitor.state == State::Auth && kind == "auth") {
             this->authenticate_(id, visitor, *message);
         }
@@ -240,6 +249,25 @@ void DirectServer::hello_(const std::uint64_t id, Visitor& visitor, const x::app
     challenge["visitor"] = id;
     visitor.state = State::Auth;
     visitor.socket->sendText(xtty::session::control_text(challenge));
+}
+
+void DirectServer::share_(Visitor& visitor, const x::app::Value& message)
+{
+    if (const std::optional<std::string> reason = this->_auth.refusal(visitor.attempt.address, ""))
+        return this->deny_(visitor, *reason);
+
+    const std::optional<xtty::session::Visit> visit = this->_hub.join(std::make_shared<xtty::direct::DirectPeer>(visitor.socket),
+        xtty::session::text_member(message, "token"), visitor.attempt.address);
+
+    if (!visit.has_value()) return this->deny_(visitor, "this link is not valid anymore");
+    visitor.peer = visit->peer;
+    visitor.state = State::Open;
+    this->_loop.cancel(visitor.timer);
+    visitor.timer = 0;
+    visitor.socket->sendText(xtty::session::control_text({
+        {"t", "welcome"}, {"share", {{"session", visit->session}, {"control", visit->control}}},
+        {"host", x::app::host_name()}, {"version", this->_config.version},
+    }));
 }
 
 void DirectServer::authenticate_(const std::uint64_t id, Visitor& visitor, const x::app::Value& message)
@@ -282,7 +310,9 @@ void DirectServer::welcome_(Visitor& visitor, const bool trust)
         {"t", "welcome"}, {"proof", visitor.decision.proof}, {"device", record},
         {"host", x::app::host_name()}, {"version", this->_config.version},
     }));
-    visitor.peer = this->_hub.add(std::make_shared<xtty::direct::DirectPeer>(visitor.socket), xtty::session::Rights::Device);
+    visitor.peer = this->_hub.add(std::make_shared<xtty::direct::DirectPeer>(visitor.socket), xtty::session::Rights::Device, "",
+        visitor.name + " (" + visitor.attempt.address + ")");
+    this->_hub.note("device", "", visitor.name + " (" + visitor.attempt.address + ") connected");
 }
 
 void DirectServer::deny_(Visitor& visitor, const std::string& reason)
@@ -290,8 +320,8 @@ void DirectServer::deny_(Visitor& visitor, const std::string& reason)
     if (visitor.peer.has_value()) this->_hub.remove(*visitor.peer);
     visitor.peer.reset();
     visitor.state = State::Denied;
-    visitor.socket->sendText(xtty::session::control_text({{"t", "denied"}, {"reason", reason}}));
-    visitor.socket->close(1008, "denied");
+    this->_hub.note("device", "", visitor.attempt.address + " refused: " + reason);
+    turn_away(*visitor.socket, reason);
 }
 
 void DirectServer::timeout_(const std::uint64_t id)
@@ -326,26 +356,43 @@ void DirectServer::approve(const std::uint64_t id, const bool yes, const bool tr
     }
 }
 
+std::vector<std::string> DirectServer::hosts_(void) const
+{
+    const std::uint16_t port = this->_server.port();
+    std::vector<std::string> hosts;
+
+    for (const std::string& address: this->addresses_())
+        hosts.push_back((address.find(':') != std::string::npos ? "[" + address + "]" : address) + ":" + std::to_string(port));
+    return hosts;
+}
+
 x::app::Value DirectServer::pairing(void) const
 {
     const std::string code = this->_code.display();
-    const std::uint16_t port = this->_server.port();
     std::string plain = code;
     x::app::Value urls = x::app::Value::array();
     std::string link;
 
     std::erase(plain, '-');
-    for (const std::string& address: this->addresses_()) {
-        const std::string host = (address.find(':') != std::string::npos ? "[" + address + "]" : address) + ":" + std::to_string(port);
-
+    for (const std::string& host: this->hosts_()) {
         urls.push_back("https://" + host);
         if (link.empty()) link = "xtty://" + host + "?fp=" + x::security::fingerprint_text(this->_certificate.fingerprint()) + "&code=" + plain;
     }
     return {
-        {"t", "pair"}, {"enabled", true}, {"code", code}, {"left", this->_code.secondsLeft()}, {"port", port}, {"urls", urls}, {"link", link},
+        {"t", "pair"}, {"enabled", true}, {"code", code}, {"left", this->_code.secondsLeft()}, {"port", this->_server.port()}, {"urls", urls}, {"link", link},
         {"fingerprint", x::security::fingerprint_text(this->_certificate.fingerprint())},
         {"short", x::security::fingerprint_short(this->_certificate.fingerprint())},
     };
+}
+
+x::app::Value DirectServer::link(const std::string& token) const
+{
+    x::app::Value urls = x::app::Value::array();
+
+    // After the #: the token is not part of any request, it stays out of the logs
+    for (const std::string& host: this->hosts_())
+        urls.push_back("https://" + host + "/#share=" + token);
+    return {{"t", "share"}, {"urls", urls}, {"short", x::security::fingerprint_short(this->_certificate.fingerprint())}};
 }
 
 x::app::Value DirectServer::devices(void) const
@@ -377,6 +424,7 @@ bool DirectServer::act(std::string_view action, const std::string& device)
     else if (action == "unban") this->_registry.unban(device);
     else if (action == "remove") this->_registry.remove(device);
     else return false;
+    this->_hub.note("device", "", std::string(action) + " " + device);
     // What was taken back ends now, not at the next connection
     if (action == "ban" || action == "remove") {
         for (auto &[_, visitor]: this->_visitors) {

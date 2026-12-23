@@ -12,6 +12,7 @@
     app.attach = function (name) {
         app.wanted = name;
         app.show("terminalView");
+        app.viewers(0);
         app.resetTerminal();
         const size = app.terminalSize();
 
@@ -25,6 +26,24 @@
         app.show("terminalView");
         app.fitTerminal();
         app.focusTerminal();
+    };
+
+    /* Opened with a link: that session and nothing else */
+    app.guest = function (share) {
+        app.readOnly = !share.control;
+        for (const id of ["detachBtn", "notifyBtn"]) x.$("#" + id).hidden = true;
+        x.$("#readOnlyBadge").hidden = !app.readOnly;
+        for (const id of ["pasteBtn", "keysBtn"]) x.$("#" + id).hidden = app.readOnly;
+        if (app.readOnly) x.$("#keybar").hidden = true;
+        x.$("#screen").classList.toggle("mirrored", app.readOnly);
+        app.attach(share.session);
+    };
+
+    app.viewers = function (count) {
+        const badge = x.$("#viewers");
+
+        badge.hidden = !count;
+        badge.textContent = x.i18n.t("term.viewers", {count});
     };
 
     async function end(name) {

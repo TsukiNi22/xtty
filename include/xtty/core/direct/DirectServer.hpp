@@ -101,6 +101,8 @@ class DirectServer {
         _cold void upgrade_(const std::shared_ptr<x::net::WebSocket>& socket, const x::net::Request& request);
         _hot void text_(const std::uint64_t id, std::string_view text);
         _cold void hello_(const std::uint64_t id, Visitor& visitor, const x::app::Value& message);
+        // A visitor with a link instead of a device: no pairing, one session
+        _cold void share_(Visitor& visitor, const x::app::Value& message);
         _cold void authenticate_(const std::uint64_t id, Visitor& visitor, const x::app::Value& message);
         _cold void welcome_(Visitor& visitor, const bool trust);
         _cold void deny_(Visitor& visitor, const std::string& reason);
@@ -108,12 +110,16 @@ class DirectServer {
         _cold void timeout_(const std::uint64_t id);
         _hot void tick_(void);
         _cold _nodiscard std::vector<std::string> addresses_(void) const;
+        // "host:port" of every address served
+        _cold _nodiscard std::vector<std::string> hosts_(void) const;
     public:
         // ---------- Pre-Function -------- //
         // Listens. Throws when the port is taken or the files of the mode cannot be written
         _cold void start(void);
         // The code to type on a device, where to connect and the fingerprint to compare
         _cold _nodiscard x::app::Value pairing(void) const;
+        // The addresses opening a shared link and the fingerprint to compare
+        _cold _nodiscard x::app::Value link(const std::string& token) const;
         _cold _nodiscard x::app::Value devices(void) const;
         // trust, untrust, ban, unban or remove; false: unknown action or device
         _cold _nodiscard bool act(std::string_view action, const std::string& device);

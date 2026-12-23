@@ -39,3 +39,16 @@ What needs a real terminal, screen or server. Use a server of your own.
 5. `eval "$(xtty shell-integration bash)"`, then `sleep 15` with the page hidden: a notification; `printf '\e]9;hi\a'` too.
 6. `<libx>/android/shell/build_apk.sh android/app.conf`: scan the QR code, confirm the certificate, type with the keys bar.
 7. Phone in the background or screen off for 10 minutes: `sleep 600` still notifies; leaving the app removes the notice.
+
+## Sharing, audit, multi-host input
+1. `xtty direct on`, `xtty share demo`: a browser that opens the link watches, cannot type, and follows the size of the owner.
+2. Same with `--control`: it types too. `xtty unshare demo`: the page is turned away at once.
+3. `xtty audit`: who joined, typed commands of the daemon and left, with no key stroke of a session.
+4. `Ctrl+Q` then `b` with two panes: the list is asked first; what is typed reaches both; `Ctrl+Q` `b` stops.
+5. `xtty -g`: `Ctrl+Shift+A` does the same, with the keyboard, the input method and a paste from the keys.
+
+## Recordings, state, Wake-on-LAN
+1. `Ctrl+Q` then `R` (`Ctrl+Shift+S` in the window), run `top`, stop: `xtty replay <file>` draws the same.
+2. `xtty record demo`, detach, run a command, attach, `xtty record stop demo`; `asciinema play` reads the file.
+3. `xtty status`: a running host is up, a stopped one down; the button of the host panel says the same.
+4. `xtty host add nas admin@<address> --mac <mac>`, suspend it, `xtty wake nas`.

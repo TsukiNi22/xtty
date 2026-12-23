@@ -24,13 +24,17 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>                // _nodiscard
     #include "../../core/context/Context.hpp" // xtty::context::Context
+    #include "../../core/host/status.hpp"     // xtty::host::Reach
     #include <x/design/Texts.hpp>             // x::design::Texts
     #include <QListWidget>                    // QListWidget
     #include <functional>                     // std::function
     #include <QLineEdit>                      // QLineEdit
     #include <optional>                       // std::optional
     #include <QWidget>                        // QWidget
+    #include <thread>                         // std::jthread
+    #include <string>                         // std::string
     #include <vector>                         // std::vector
+    #include <map>                            // std::map
 
 namespace xtty::gui { // namespace start
 
@@ -44,10 +48,14 @@ class HostPanel: public QWidget {
         std::vector<xtty::host::Host> _shown; // the local shell first
         QLineEdit* _filter = nullptr;
         QListWidget* _list = nullptr;
+        std::map<std::string, xtty::host::Reach> _reach; // by host, of the last check
+        std::jthread _check; // last: joined before what it answers to goes away
         // ---------- Pre-Function -------- //
         void add_(void);
         void remove_(void);
         void import_(void);
+        void check_(void);
+        void menu_(const QPoint& at);
     public:
         // ---------- Pre-Function -------- //
         void refresh(void);

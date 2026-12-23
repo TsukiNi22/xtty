@@ -18,6 +18,7 @@ File Description:
 \**************************************************************/
 
 #include "xtty/ui/tty/pane_view.hpp"
+#include "xtty/core/ssh/command.hpp"
 #include "xtty/core/texts/texts.hpp"
 #include "xtty/ui/tty/App.hpp"
 #include <x/term/tui/terminal/capabilities.hpp>
@@ -97,6 +98,8 @@ void App::close_(const xtty::layout::PaneId pane)
     (void)this->_panes.close(pane);
     (void)this->_workspace.close(pane);
     this->_scroll.erase(pane);
+    this->_tapes.erase(pane);
+    this->_broadcast.remove(pane);
     if (this->_workspace.count() == 0) this->pick_(std::nullopt);
 }
 
@@ -109,6 +112,8 @@ void App::reconnect_(void)
         const std::shared_ptr<x::term::Session> session = this->_panes.reopen(pane, this->paneSize_(pane));
         if (session) session->listen([this](void) {this->_loop.redraw();});
         this->_scroll.erase(pane);
+        // The recording was of the connection that ended
+        this->_tapes.erase(pane);
     } catch (const std::exception& error) {
         this->report_(error.what());
     }
@@ -154,6 +159,7 @@ void App::answer_(const x::term::Event& event)
     else if (confirm == xtty::tty::App::Confirm::Quit) this->_loop.quit();
     else if (confirm == xtty::tty::App::Confirm::Search) this->find_(value);
     else if (confirm == xtty::tty::App::Confirm::Tunnel) this->openTunnel_();
+    else if (confirm == xtty::tty::App::Confirm::Broadcast) this->_broadcast.confirm();
 }
 
 void App::command_(const x::term::Key& key)
@@ -174,7 +180,7 @@ void App::command_(const x::term::Key& key)
         this->_confirm = xtty::tty::App::Confirm::None;
         this->_dialog = x::term::Dialog::text(this->_texts.get("help.title", {{"prefix", this->_context.settings().prefix}}),
             {this->_texts.get("help.tabs"), this->_texts.get("help.splits"), this->_texts.get("help.focus"),
-            this->_texts.get("help.others"), this->_texts.get("help.tools"), this->_texts.get("help.quit")});
+            this->_texts.get("help.others"), this->_texts.get("help.tools"), this->_texts.get("help.share"), this->_texts.get("help.quit")});
         return;
     }
     if (tab == nullptr) return;
@@ -195,6 +201,8 @@ void App::command_(const x::term::Key& key)
     else if (name == "i") this->insert_();
     else if (name == "/") this->search_();
     else if (name == "t") this->tunnel_();
+    else if (name == "b") this->broadcast_();
+    else if (name == "R") this->record_();
     else if (name == "u") this->scroll_(this->paneSize_(pane).rows / 2);
     else if (name == "d") this->scroll_(-this->paneSize_(pane).rows / 2);
     else if (name == "x") {
@@ -209,25 +217,80 @@ void App::command_(const x::term::Key& key)
 
 void App::send_(const x::term::Event& event)
 {
-    const xtty::layout::PaneId pane = this->_workspace.focused();
-    const xtty::session::Pane* found = this->_panes.find(pane);
-    std::string bytes;
+    const xtty::layout::PaneId focused = this->_workspace.focused();
+    const xtty::session::Pane* found = this->_panes.find(focused);
 
     if (found == nullptr || !found->session) return;
     // A key of an ended pane is a command of this pane
     if (!running(found)) {
         if (x::term::is_key(event, "r")) this->reconnect_();
-        else if (x::term::is_key(event, "x")) this->close_(pane);
+        else if (x::term::is_key(event, "x")) this->close_(focused);
         return;
     }
-    found->session->inspect([&](const x::term::Vt& screen) {
-        if (const x::term::Key* key = std::get_if<x::term::Key>(&event)) bytes = x::term::encode_key(*key, screen.modes());
-        else if (const x::term::Paste* paste = std::get_if<x::term::Paste>(&event)) bytes = x::term::encode_paste(paste->text, screen.modes());
-    });
-    if (bytes.empty()) return;
-    this->_scroll.erase(pane);
-    this->_match.reset();
-    found->session->write(bytes);
+    for (const xtty::layout::PaneId pane: this->_broadcast.route(focused)) {
+        const xtty::session::Pane* target = this->_panes.find(pane);
+        std::string bytes;
+
+        if (!running(target)) continue;
+        // Each program asked for its own encoding of the keys
+        target->session->inspect([&](const x::term::Vt& screen) {
+            if (const x::term::Key* key = std::get_if<x::term::Key>(&event)) bytes = x::term::encode_key(*key, screen.modes());
+            else if (const x::term::Paste* paste = std::get_if<x::term::Paste>(&event)) bytes = x::term::encode_paste(paste->text, screen.modes());
+        });
+        if (bytes.empty()) continue;
+        this->_scroll.erase(pane);
+        this->_match.reset();
+        target->session->write(bytes);
+    }
+}
+
+// The list of the panes is shown and confirmed before anything is sent to them
+void App::broadcast_(void)
+{
+    if (this->_broadcast.on()) {
+        this->_broadcast.stop();
+        return;
+    }
+
+    std::vector<xtty::layout::PaneId> panes;
+    std::vector<std::string> names;
+
+    for (const xtty::layout::Place& place: this->_workspace.active()->arrange(this->area_()).panes) {
+        if (!running(this->_panes.find(place.pane))) continue;
+        panes.push_back(place.pane);
+        names.push_back("  " + std::to_string(panes.size()) + ". " + this->_panes.title(place.pane));
+    }
+    if (!this->_broadcast.ask(std::move(panes))) {
+        this->report_(this->_texts.get("broadcast.alone"));
+        return;
+    }
+    this->_confirm = xtty::tty::App::Confirm::Broadcast;
+    this->_dialog = x::term::Dialog::confirm(this->_texts.get("broadcast.title"), names);
+}
+
+void App::record_(void)
+{
+    const xtty::layout::PaneId pane = this->_workspace.focused();
+    const xtty::session::Pane* found = this->_panes.find(pane);
+
+    if (this->_tapes.contains(pane)) {
+        const std::string file = this->_tapes.at(pane)->file().string();
+
+        this->_tapes.erase(pane);
+        this->_confirm = xtty::tty::App::Confirm::None;
+        this->_dialog = x::term::Dialog::text(this->_texts.get("record.title"), {this->_texts.get("record.saved", {{"file", file}})});
+        return;
+    }
+    if (!running(found)) return;
+
+    const std::string name = xtty::ssh::is_session_name(found->host.name) ? found->host.name : std::string("pane");
+
+    try {
+        this->_tapes.emplace(pane, std::make_unique<xtty::session::Tape>(found->session,
+            xtty::session::cast_file(this->_context.paths().data() / "recordings", name), name));
+    } catch (const std::exception& error) {
+        this->report_(error.what());
+    }
 }
 
 void App::mouse_(const x::term::Mouse& mouse)
@@ -341,10 +404,8 @@ void App::drawPanes_(x::term::Grid& grid, std::optional<x::term::Point>& cursor)
             cursor = at;
         }
 
-        std::string note;
-        const std::optional<int> code = found->session->exitCode();
-        if (code.has_value()) note = this->_texts.get("pane.ended", {{"code", std::to_string(*code)}});
-        else if (scroll != 0) note = this->_texts.get("pane.history", {{"lines", std::to_string(scroll)}});
+        const std::string note = this->note_(place.pane, *found, scroll);
+
         if (!note.empty())
             (void)grid.text(place.area.x, place.area.y + place.area.h - 1, note, this->_theme.selected(), place.area.w);
     }
@@ -352,6 +413,28 @@ void App::drawPanes_(x::term::Grid& grid, std::optional<x::term::Point>& cursor)
         const x::term::Style style = this->_theme.style(touches(border.area, focused) ? x::term::Tone::Accent : x::term::Tone::Muted);
         grid.fill(border.area, style, border.split == xtty::layout::Split::Columns ? U'│' : U'─');
     }
+}
+
+// What the user has to know about a pane, "" when nothing
+std::string App::note_(const xtty::layout::PaneId pane, const xtty::session::Pane& found, const std::size_t scroll) const
+{
+    const std::optional<int> code = found.session->exitCode();
+
+    if (code.has_value()) return this->_texts.get("pane.ended", {{"code", std::to_string(*code)}});
+
+    const bool kept = found.host.transport == xtty::host::Transport::Direct || found.host.persist == xtty::host::Persist::Auto;
+    const int viewers = kept ? this->_context.viewers().count(xtty::session::viewer_key(found.host, found.options.session)) : 0;
+    std::vector<std::string> notes;
+    std::string note;
+
+    if (viewers > 0) notes.push_back(this->_texts.get("pane.viewers", {{"count", std::to_string(viewers)}}));
+    if (this->_broadcast.on() && std::ranges::find(this->_broadcast.targets(), pane) != this->_broadcast.targets().end())
+        notes.push_back(this->_texts.get("pane.broadcast"));
+    if (this->_tapes.contains(pane)) notes.push_back(this->_texts.get("pane.recording"));
+    if (scroll != 0) notes.push_back(this->_texts.get("pane.history", {{"lines", std::to_string(scroll)}}));
+    for (const std::string& part: notes)
+        note += (note.empty() ? "" : " | ") + part;
+    return note;
 }
 
 std::optional<x::term::Point> App::draw(x::term::Grid& grid)
@@ -384,6 +467,8 @@ void App::tick(void)
 {
     std::vector<xtty::layout::PaneId> ended;
 
+    for (auto &[_, tape]: this->_tapes)
+        tape->pull();
     for (const auto &[id, pane]: this->_panes.all())
         if (pane.session && pane.session->exitCode() == 0) ended.push_back(id);
     for (const xtty::layout::PaneId id: ended)
