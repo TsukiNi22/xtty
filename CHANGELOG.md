@@ -24,3 +24,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 0.4.0: direct mode of the daemon (TLS and pairing: `xtty direct`, `pair`, `devices`, `login`, `logout`) for hosts without SSH, web client with touch keys, Android application (`android/app.conf`, shell of libx), notifications of the long commands and messages of programs (`xtty shell-integration`)
 - 0.5.0: links to watch or take over a session (`xtty share`), audit log (`xtty audit`), input typed to several panes, recordings and transcripts in asciinema format (`xtty record`, `replay`), state of the hosts and Wake-on-LAN (`xtty status`, `wake`)
 - 0.6.0: predictive echo on slow links for the durable sessions, in the terminal and Qt interfaces and the web client (`echo.prediction`: auto, always, never)
+- Packages (RPM, DEB, Arch, Windows, APK), CI workflows on the reusable ones of libx, `setup.sh`, `xsuite.toml`, README and HTML documentation (`docs/`)
