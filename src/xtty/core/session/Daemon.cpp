@@ -1,0 +1,198 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file Daemon.cpp
+
+File Description:
+##  The daemon: keeps the sessions alive and serves the local socket
+\**************************************************************/
+
+#define _Exception
+#define _Attribute
+#include <utils/utils.hpp>
+#include "xtty/core/session/protocol.hpp"
+#include "xtty/core/session/Daemon.hpp"
+#include "xtty/platform/process.hpp"
+#include <x/term/pty/Pty.hpp>
+#include <algorithm>
+#include <chrono>
+#include <string>
+#include <memory>
+
+namespace xtty::session { // namespace start
+
+static constexpr std::size_t CONGESTED = 1024 * 1024;
+static constexpr std::size_t CHUNK = 64 * 1024;
+static constexpr std::chrono::milliseconds STEP{500};
+static constexpr std::chrono::seconds IDLE_END{30};
+
+// A client of the local socket
+class LocalPeer final: public xtty::session::IPeer {
+    private:
+        xtty::platform::LocalStream _stream;
+        x::net::Loop& _loop;
+        bool _broken = false;
+        void send_(const std::string& frame);
+    public:
+        xtty::session::FrameReader reader;
+        // ---------- Pre-Function -------- //
+        _hot void output(std::string_view bytes) override;
+        void writable(void);
+        // ------------ Function ---------- //
+        void control(const x::app::Value& message) override         {this->send_(xtty::session::encode_control(message));};
+        _nodiscard bool congested(void) const override              {return this->_broken || this->_stream.pending() > CONGESTED;};
+        _nodiscard inline bool broken(void) const                   {return this->_broken;};
+        _nodiscard inline xtty::platform::LocalStream& stream(void) {return this->_stream;};
+        // ---------- Constructor --------- //
+        LocalPeer(xtty::platform::LocalStream stream, x::net::Loop& loop)
+        : _stream{std::move(stream)}, _loop{loop}
+        { /* Nothing */ };
+};
+
+void LocalPeer::send_(const std::string& frame)
+{
+    if (this->_broken) return;
+    this->_broken = !this->_stream.send(frame);
+    if (!this->_broken && this->_stream.pending() > 0) this->_loop.wantWrite(this->_stream.fd(), true);
+}
+
+void LocalPeer::output(std::string_view bytes)
+{
+    for (std::size_t at = 0; at < bytes.size(); at += CHUNK)
+        this->send_(xtty::session::encode_frame(xtty::session::FrameType::Data, bytes.substr(at, CHUNK)));
+}
+
+void LocalPeer::writable(void)
+{
+    if (this->_broken) return;
+    this->_broken = !this->_stream.flush();
+    if (this->_stream.pending() == 0) this->_loop.wantWrite(this->_stream.fd(), false);
+}
+
+Daemon::Daemon(const std::filesystem::path& socket, xtty::session::PtyFactory factory)
+: _listener{socket}, _hub{std::move(factory), [this](void) {this->wake_();}}
+{ /* Nothing */ }
+
+Daemon::~Daemon()
+{
+    this->_loop.stop();
+}
+
+void Daemon::start(void)
+{
+    this->_loop.watch(this->_listener.fd(), [this](const x::net::Ready&) {this->accept_();});
+    this->_loop.start();
+}
+
+// Called from the threads of the sessions: many outputs make one pump
+void Daemon::wake_(void)
+{
+    if (this->_pumping.exchange(true)) return;
+    this->_loop.post([this](void) {
+        this->_pumping.store(false);
+        this->_hub.pump();
+        this->_idle.store(this->_hub.idle());
+    });
+}
+
+void Daemon::accept_(void)
+{
+    std::optional<xtty::platform::LocalStream> stream = this->_listener.accept();
+
+    if (!stream.has_value()) return;
+
+    const int fd = stream->fd();
+    std::shared_ptr<xtty::session::LocalPeer> peer = std::make_shared<xtty::session::LocalPeer>(std::move(*stream), this->_loop);
+    const xtty::session::PeerId id = this->_hub.add(peer, xtty::session::Rights::Owner);
+
+    this->_peers.emplace(id, std::move(peer));
+    this->_idle.store(false);
+    this->_loop.watch(fd, [this, id](const x::net::Ready& ready) {this->ready_(id, ready.readable, ready.failed);});
+}
+
+void Daemon::ready_(const xtty::session::PeerId id, const bool readable, const bool failed)
+{
+    const auto it = this->_peers.find(id);
+
+    if (it == this->_peers.end()) return;
+
+    const std::shared_ptr<xtty::session::LocalPeer> peer = it->second;
+
+    peer->writable();
+    // What was sent before the hang up is still read
+    if (readable || failed) this->receive_(id, *peer);
+    if (peer->broken() || failed) this->drop_(id);
+    else if (!peer->congested()) this->_hub.pump();
+}
+
+void Daemon::receive_(const xtty::session::PeerId id, xtty::session::LocalPeer& peer)
+{
+    std::string bytes;
+    const bool open = peer.stream().receive(bytes, std::chrono::milliseconds(0));
+
+    peer.reader.feed(bytes);
+    try {
+        while (const std::optional<xtty::session::Frame> frame = peer.reader.next()) {
+            if (frame->type == xtty::session::FrameType::Data) {
+                this->_hub.input(id, frame->payload);
+                continue;
+            }
+
+            const std::optional<x::app::Value> message = xtty::session::parse_control(frame->payload);
+
+            if (!message.has_value()) continue;
+            if (xtty::session::text_member(*message, "t") == "stop") {
+                peer.control({{"t", "ok"}});
+                this->_stopping.store(true);
+                continue;
+            }
+            this->_hub.handle(id, *message);
+        }
+    } catch (const std::exception&) {
+        this->drop_(id);
+        return;
+    }
+    if (!open) this->drop_(id);
+}
+
+void Daemon::drop_(const xtty::session::PeerId id)
+{
+    const auto it = this->_peers.find(id);
+
+    if (it == this->_peers.end()) return;
+
+    const std::shared_ptr<xtty::session::LocalPeer> peer = it->second;
+    const int fd = peer->stream().fd();
+
+    this->_hub.remove(id);
+    this->_peers.erase(it);
+    // Posted: the callback that is running is the one being removed; the peer keeps the fd open until then
+    this->_loop.post([this, peer, fd](void) {this->_loop.unwatch(fd);});
+    this->_idle.store(this->_hub.idle());
+}
+
+void run_daemon(const std::filesystem::path& socket, const bool keep)
+{
+    xtty::platform::catch_stop();
+
+    xtty::session::Daemon daemon(socket, [](void) -> std::unique_ptr<x::term::IPty> {return std::make_unique<x::term::Pty>();});
+    std::chrono::milliseconds idle{0};
+
+    daemon.start();
+    while (!xtty::platform::wait_stop(STEP) && !daemon.stopping()) {
+        idle = daemon.idle() ? idle + STEP : std::chrono::milliseconds(0);
+        if (!keep && idle >= IDLE_END) break;
+    }
+}
+
+} // namespace end

@@ -20,6 +20,9 @@ xtty connect admin@example.org:2222         # a destination typed by hand
 xtty host add web admin@example.org         # keep it in the address book
 xtty import                                 # the hosts of ~/.ssh/config
 xtty keys                                   # key files and ssh-agent
+xtty attach --create build                  # durable session, Ctrl+\ detaches
+xtty sessions                               # what the daemon keeps running
+xtty vault create                           # encrypt the address book
 xtty --doctor                               # what is missing on this computer
 ```
 

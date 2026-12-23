@@ -1,0 +1,92 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file link.cpp
+
+File Description:
+##  The client side of the daemon
+\**************************************************************/
+
+#define _Exception
+#include <utils/utils.hpp>
+#include "xtty/core/session/link.hpp"
+#include "xtty/platform/process.hpp"
+#include <x/app/paths/files.hpp>
+#include <algorithm>
+#include <thread>
+#include <memory>
+#include <string>
+
+namespace xtty::session { // namespace start
+
+static constexpr std::size_t CHUNK = 64 * 1024;
+static constexpr std::chrono::milliseconds SEND_TIMEOUT{5000};
+
+void DaemonLink::write_(const std::string& frame)
+{
+    const std::lock_guard lock(this->_sending);
+
+    if (!this->_stream.send(frame) || !this->_stream.drain(SEND_TIMEOUT))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::Socket, "the daemon does not answer anymore");
+}
+
+void DaemonLink::sendData(std::string_view bytes)
+{
+    for (std::size_t at = 0; at < bytes.size(); at += CHUNK)
+        this->write_(xtty::session::encode_frame(xtty::session::FrameType::Data, bytes.substr(at, CHUNK)));
+}
+
+std::optional<xtty::session::Frame> DaemonLink::receive(const std::chrono::milliseconds timeout)
+{
+    std::optional<xtty::session::Frame> frame = this->_reader.next();
+
+    if (frame.has_value() || this->_closed) return frame;
+
+    std::string bytes;
+
+    this->_closed = !this->_stream.receive(bytes, timeout);
+    this->_reader.feed(bytes);
+    return this->_reader.next();
+}
+
+std::optional<x::app::Value> DaemonLink::request(const x::app::Value& message, const std::chrono::milliseconds timeout)
+{
+    const std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now() + timeout;
+
+    this->send(message);
+    while (std::chrono::steady_clock::now() < end) {
+        const std::optional<xtty::session::Frame> frame = this->receive(std::chrono::milliseconds(50));
+
+        if (frame.has_value() && frame->type == xtty::session::FrameType::Control) return xtty::session::parse_control(frame->payload);
+        if (!frame.has_value() && this->_closed) break;
+    }
+    return std::nullopt;
+}
+
+std::unique_ptr<xtty::session::DaemonLink> reach_daemon(const std::filesystem::path& socket, const bool start)
+{
+    std::optional<xtty::platform::LocalStream> stream = xtty::platform::connect_local(socket);
+
+    if (!stream.has_value() && start) {
+        x::app::make_private_folder(socket.parent_path());
+        xtty::platform::spawn_detached(xtty::platform::own_executable(), {"daemon", "run"});
+        for (int i = 0; i < 100 && !stream.has_value(); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            stream = xtty::platform::connect_local(socket);
+        }
+    }
+    if (!stream.has_value()) return nullptr;
+    return std::make_unique<xtty::session::DaemonLink>(std::move(*stream));
+}
+
+} // namespace end

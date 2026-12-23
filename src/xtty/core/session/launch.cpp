@@ -53,14 +53,15 @@ x::term::PtyOptions launch_options(const xtty::host::Host& host, const xtty::ssh
     return pty;
 }
 
-xtty::session::Launcher process_launcher(xtty::ssh::Lookup lookup, xtty::session::PtyFactory factory)
+xtty::session::Launcher process_launcher(xtty::ssh::Lookup lookup, xtty::session::PtyFactory factory, xtty::session::DurableFactory durable)
 {
     if (!factory) factory = [](void) -> std::unique_ptr<x::term::IPty> {return std::make_unique<x::term::Pty>();};
 
-    return [lookup = std::move(lookup), factory = std::move(factory)]
+    return [lookup = std::move(lookup), factory = std::move(factory), durable = std::move(durable)]
         (const xtty::host::Host& host, const xtty::ssh::SshOptions& options, const x::term::Size size) {
             const x::term::PtyOptions pty = xtty::session::launch_options(host, lookup, options, size);
-            std::shared_ptr<x::term::Session> session = std::make_shared<x::term::Session>(factory());
+            const bool kept = durable && host.transport == xtty::host::Transport::Local && host.persist == xtty::host::Persist::Auto;
+            std::shared_ptr<x::term::Session> session = std::make_shared<x::term::Session>(kept ? durable(options.session) : factory());
 
             session->start(pty);
             return session;

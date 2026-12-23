@@ -49,7 +49,7 @@ static bool touches(const x::term::Rect& border, const x::term::Rect& pane)
 
 App::App(xtty::context::Context& context, const x::design::Texts& texts, x::term::Loop& loop, const x::term::Theme& theme, const x::term::Size size)
 : _context{context}, _texts{texts}, _loop{loop}, _theme{theme}, _size{size},
-    _panes{xtty::session::process_launcher(context.lookup())}, _picker{context, texts}
+    _panes{context.launcher()}, _picker{context, texts}
 { /* Nothing */ }
 
 x::term::Rect App::area_(void) const

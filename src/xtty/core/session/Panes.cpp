@@ -18,6 +18,7 @@ File Description:
 \**************************************************************/
 
 #include "xtty/core/session/Panes.hpp"
+#include <algorithm>
 #include <utility>
 #include <memory>
 #include <string>
@@ -30,10 +31,29 @@ Panes::Panes(xtty::session::Launcher launcher)
 
 std::shared_ptr<x::term::Session> Panes::open(const xtty::layout::PaneId pane, const xtty::host::Host& host, const x::term::Size size, const xtty::ssh::SshOptions& options)
 {
-    std::shared_ptr<x::term::Session> session = this->_launcher(host, options, size);
+    xtty::ssh::SshOptions chosen = options;
 
-    this->_panes.insert_or_assign(pane, xtty::session::Pane{host, options, session});
+    // Two panes of a persistent host are two sessions, found again in the same order
+    if (host.persist == xtty::host::Persist::Auto) chosen.session = this->freeName_(pane, host.name, options.session);
+
+    std::shared_ptr<x::term::Session> session = this->_launcher(host, chosen, size);
+
+    this->_panes.insert_or_assign(pane, xtty::session::Pane{host, chosen, session});
     return session;
+}
+
+std::string Panes::freeName_(const xtty::layout::PaneId pane, std::string_view host, const std::string& wanted) const
+{
+    std::string name = wanted;
+
+    for (int i = 2;; ++i) {
+        const bool taken = std::ranges::any_of(this->_panes, [&](const std::pair<const xtty::layout::PaneId, xtty::session::Pane>& entry) {
+            return entry.first != pane && entry.second.host.name == host && entry.second.options.session == name;
+        });
+
+        if (!taken) return name;
+        name = wanted + "-" + std::to_string(i);
+    }
 }
 
 std::shared_ptr<x::term::Session> Panes::reopen(const xtty::layout::PaneId pane, const x::term::Size size)

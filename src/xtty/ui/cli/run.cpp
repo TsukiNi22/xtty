@@ -47,7 +47,12 @@ static constexpr const char* DESCRIPTION =
     "  xtty host add <name> [destination]    add or change a host\n"
     "  xtty host remove <name>               forget a host\n"
     "  xtty import [file]                    add the hosts of ~/.ssh/config\n"
-    "  xtty keys                             the SSH keys and the ones of the agent";
+    "  xtty keys                             the SSH keys and the ones of the agent\n"
+    "  xtty attach [--create] [name]         follow a durable session (ctrl+\\ detaches)\n"
+    "  xtty sessions                         the sessions of the daemon\n"
+    "  xtty kill <name>                      end a session\n"
+    "  xtty daemon run|start|stop|status|enable|disable\n"
+    "  xtty vault status|create|dissolve|password|keys|add-key|remove-key|load";
 
 namespace xtty::cli { // namespace start
 
@@ -56,13 +61,19 @@ namespace xtty::cli { // namespace start
 struct CommandEntry {
     std::string_view name;
     int (*run)(xtty::context::Context&, const xtty::cli::Request&);
+    bool book = false; // needs the address book, so the vault unlocked
 };
 
 static constexpr std::array COMMANDS = {
-    xtty::cli::CommandEntry{"connect", &xtty::cli::connect_command},
-    xtty::cli::CommandEntry{"host", &xtty::cli::host_command},
-    xtty::cli::CommandEntry{"import", &xtty::cli::import_command},
+    xtty::cli::CommandEntry{"connect", &xtty::cli::connect_command, true},
+    xtty::cli::CommandEntry{"host", &xtty::cli::host_command, true},
+    xtty::cli::CommandEntry{"import", &xtty::cli::import_command, true},
     xtty::cli::CommandEntry{"keys", &xtty::cli::keys_command},
+    xtty::cli::CommandEntry{"attach", &xtty::cli::attach_command},
+    xtty::cli::CommandEntry{"sessions", &xtty::cli::sessions_command},
+    xtty::cli::CommandEntry{"kill", &xtty::cli::kill_command},
+    xtty::cli::CommandEntry{"daemon", &xtty::cli::daemon_command},
+    xtty::cli::CommandEntry{"vault", &xtty::cli::vault_command},
 };
 
 int usage_error(std::string_view usage)
@@ -77,7 +88,11 @@ int open_interface(xtty::context::Context& context, const xtty::cli::Request& re
 
     if (interface == x::app::Interface::Auto)
         interface = x::term::is_terminal() ? x::app::Interface::Tty : x::app::Interface::Gui;
-    if (interface == x::app::Interface::Tty) return xtty::tty::run_tty(context, host);
+    if (interface == x::app::Interface::Tty) {
+        // Asked on the plain terminal, before it is taken over; a refusal leaves the book empty
+        if (!xtty::cli::unlock_book(context)) std::cerr << "xtty: the vault stays locked" << std::endl;
+        return xtty::tty::run_tty(context, host);
+    }
 
     #if defined(XTTY_GUI)
         int argc = request.argc;
@@ -111,7 +126,10 @@ static int dispatch(const utils::arguments::ArgParser& parser, const xtty::cli::
     if (request.common.doctor) return xtty::cli::doctor_command(context, request);
     if (request.words.empty()) return xtty::cli::open_interface(context, request, std::nullopt);
     for (const xtty::cli::CommandEntry& entry: COMMANDS)
-        if (entry.name == request.words.front()) return entry.run(context, request);
+        if (entry.name == request.words.front()) {
+            if (entry.book && !xtty::cli::unlock_book(context)) return 1;
+            return entry.run(context, request);
+        }
     std::cerr << "xtty: unknown command " << request.words.front() << " (see xtty --help)" << std::endl;
     return 2;
 }

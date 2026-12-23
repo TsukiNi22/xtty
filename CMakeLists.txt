@@ -13,7 +13,7 @@ set(TARGET xtty)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++)
 endif()
-project(${TARGET} VERSION 0.1.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.2.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -35,7 +35,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}) # TARGET destination
 # Requirements
 # =========================
 find_package(utils 5.0.0 CONFIG REQUIRED)
-set(X_COMPONENTS app term design)
+set(X_COMPONENTS app term design security net)
 if(BUILD_TESTS)
     list(APPEND X_COMPONENTS testkit testkit_term) # fakes of the tests
 endif()
@@ -83,10 +83,33 @@ set(SRC_CORE
     src/xtty/core/session/launch.cpp
     src/xtty/core/session/Panes.cpp
 
+    ## Daemon and durable sessions
+    src/xtty/core/session/protocol.cpp
+    src/xtty/core/session/Hub.cpp
+    src/xtty/core/session/Daemon.cpp
+    src/xtty/core/session/link.cpp
+    src/xtty/core/session/DaemonPty.cpp
+    src/xtty/core/session/reports.cpp
+
+    ## Vault
+    src/xtty/core/vault/Vault.cpp
+
     ## Application
     src/xtty/core/settings/Settings.cpp
     src/xtty/core/context/Context.cpp
     src/xtty/core/texts/texts.cpp
+)
+
+## Platform: the local socket, the process of the daemon, the raw terminal
+if(WIN32)
+    set(XTTY_PLATFORM windows)
+else()
+    set(XTTY_PLATFORM linux)
+endif()
+list(APPEND SRC_CORE
+    src/xtty/platform/${XTTY_PLATFORM}/local_socket.cpp
+    src/xtty/platform/${XTTY_PLATFORM}/process.cpp
+    src/xtty/platform/${XTTY_PLATFORM}/console.cpp
 )
 
 set(SRC_FRONT
@@ -100,6 +123,9 @@ set(SRC_FRONT
     src/xtty/ui/cli/run.cpp
     src/xtty/ui/cli/hosts.cpp
     src/xtty/ui/cli/doctor.cpp
+    src/xtty/ui/cli/sessions.cpp
+    src/xtty/ui/cli/daemon.cpp
+    src/xtty/ui/cli/vault.cpp
 )
 
 set(SRC_GUI
@@ -112,7 +138,7 @@ set(SRC_GUI
 # =========================
 add_library(${TARGET}_core STATIC ${SRC_CORE})
 target_include_directories(${TARGET}_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
-target_link_libraries(${TARGET}_core PUBLIC utils::utils x::app x::term x::design)
+target_link_libraries(${TARGET}_core PUBLIC utils::utils x::app x::term x::design x::security x::net)
 
 add_library(${TARGET}_front STATIC ${SRC_FRONT})
 target_link_libraries(${TARGET}_front PUBLIC ${TARGET}_core)

@@ -25,8 +25,11 @@ File Description:
     #include <utils/utils.hpp>          // _nodiscard
     #include "../settings/Settings.hpp" // xtty::settings::Settings
     #include "../host/HostStore.hpp"    // xtty::host::HostStore, FileStorage
+    #include "../session/launch.hpp"    // xtty::session::Launcher
+    #include "../vault/Vault.hpp"       // xtty::vault::Vault
     #include "../ssh/command.hpp"       // xtty::ssh::Lookup
     #include <x/app/paths/Paths.hpp>    // x::app::Paths
+    #include <string_view>              // std::string_view
     #include <filesystem>               // std::filesystem::path
 
 namespace xtty::context { // namespace start
@@ -36,15 +39,20 @@ namespace xtty::context { // namespace start
 class Context {
     private:
         x::app::Paths _paths;
-        xtty::host::FileStorage _storage;
+        xtty::vault::Vault _vault;
+        xtty::vault::BookStorage _storage;
         xtty::host::HostStore _hosts;
         xtty::settings::Settings _settings;
     public:
         // ---------- Pre-Function -------- //
         // Settings and hosts; a damaged file throws, nothing is overwritten
         void load(void);
+        // false: wrong password; the address book is then loaded
+        _cold _nodiscard bool unlock(std::string_view password);
         // Stays valid as long as this context
         _nodiscard xtty::ssh::Lookup lookup(void) const;
+        // Starts the programs of the panes: ssh, the shell, or a session of the daemon
+        _cold _nodiscard xtty::session::Launcher launcher(void) const;
         // ------------ Function ---------- //
         inline void saveSettings(void) const                             {xtty::settings::save_settings(this->settingsFile(), this->_settings);};
         _nodiscard inline std::filesystem::path settingsFile(void) const {return this->_paths.config() / "settings.toml";};
@@ -53,6 +61,10 @@ class Context {
         _nodiscard inline xtty::host::HostStore& hosts(void)             {return this->_hosts;};
         _nodiscard inline const xtty::host::HostStore& hosts(void) const {return this->_hosts;};
         _nodiscard inline xtty::settings::Settings& settings(void)       {return this->_settings;};
+        _nodiscard inline xtty::vault::Vault& vault(void)                {return this->_vault;};
+        // The address book waits for the password of the vault
+        _nodiscard inline bool locked(void) const                     {return this->_vault.exists() && !this->_vault.unlocked();};
+        _nodiscard inline std::filesystem::path vaultFile(void) const {return this->_paths.data() / "vault.json";};
         // ---------- Constructor --------- //
         Context();
 };

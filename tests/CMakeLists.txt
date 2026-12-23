@@ -24,6 +24,11 @@ set(SRC
     core/ssh/command.cpp
     core/layout/Layout.cpp
     core/session/Panes.cpp
+    core/session/protocol.cpp
+    core/session/Hub.cpp
+    core/session/reports.cpp
+    core/vault/Vault.cpp
+    platform/local_socket.cpp
     core/settings/Settings.cpp
 
     # Command line

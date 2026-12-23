@@ -33,7 +33,7 @@ namespace xtty::cli { // namespace start
 
 // The flags followed by a value: the word after them is not a command
 static constexpr std::array VALUE_FLAGS = {
-    "--completion", "--identity", "--jump", "--forward", "--tag", "--mac", "--command", "--session",
+    "--completion", "--identity", "--jump", "--forward", "--tag", "--mac", "--command", "--session", "--ttl",
 };
 
 std::string Request::value(std::string_view flag, std::string_view fallback) const
@@ -67,6 +67,9 @@ void set_flags(utils::arguments::ArgParser& parser)
     parser.setFlag("persist", {"", "", "persist", ""}, {}, "Sessions of the host survive a lost connection");
     parser.setFlag("local", {"", "", "local", ""}, {}, "A shell of this computer");
     parser.setFlag("session", {"s", "", "session", ""}, {{"name", true, any}}, "Name of the durable session (default: main)");
+    parser.setFlag("create", {"", "", "create", ""}, {}, "attach: create the session when it does not exist");
+    parser.setFlag("keep", {"", "", "keep", ""}, {}, "daemon run: stay when nothing is left to serve");
+    parser.setFlag("ttl", {"", "", "ttl", ""}, {{"seconds", true, any}}, "vault load: time the keys stay in the agent");
 }
 
 xtty::cli::Request parse_request(const utils::arguments::ArgParser& parser, const int argc, char** argv)

@@ -24,7 +24,7 @@ File Description:
 
 namespace xtty::texts { // namespace start
 
-static constexpr std::array<std::array<const char*, 3>, 30> TEXTS = {{
+static constexpr std::array<std::array<const char*, 3>, 32> TEXTS = {{
     // key, English, French
     {"hosts.title", "Hosts", "Hôtes"},
     {"hosts.filter", "Filter", "Filtre"},
@@ -56,6 +56,8 @@ static constexpr std::array<std::array<const char*, 3>, 30> TEXTS = {{
     {"help.quit", "q: quit   prefix again: sent to the program", "q : quitter   préfixe encore : envoyé au programme"},
     {"tty.required", "A terminal is needed", "Un terminal est nécessaire"},
     {"gui.missing", "This build has no graphical interface", "Cette version n'a pas d'interface graphique"},
+    {"vault.password", "Vault password", "Mot de passe du coffre"},
+    {"vault.wrong", "Wrong password", "Mot de passe incorrect"},
 }};
 
 x::design::Texts make_texts(std::string_view language)

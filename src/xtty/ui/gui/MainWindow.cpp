@@ -23,8 +23,11 @@ File Description:
 #include <x/ui/widgets/keyboard.hpp>
 #include <x/ui/widgets/basics.hpp>
 #include <x/ui/theme/Theme.hpp>
+#include <QInputDialog>
 #include <QApplication>
+#include <QMessageBox>
 #include <QCloseEvent>
+#include <QLineEdit>
 #include <QShortcut>
 #include <QSplitter>
 #include <algorithm>
@@ -59,7 +62,7 @@ static void replace_tab(QTabWidget* tabs, const int index, QWidget* widget)
 }
 
 MainWindow::MainWindow(xtty::context::Context& context, const x::design::Texts& texts, QWidget* parent)
-: QMainWindow{parent}, _context{context}, _texts{texts}, _panes{xtty::session::process_launcher(context.lookup())}
+: QMainWindow{parent}, _context{context}, _texts{texts}, _panes{context.launcher()}
 {
     QSplitter* central = new QSplitter(Qt::Horizontal, this);
 
@@ -311,6 +314,17 @@ int run_gui(xtty::context::Context& context, const std::optional<xtty::host::Hos
     QApplication::setDesktopFileName("xtty");
     x::ui::Theme::apply(app, x::design::parse_mode(context.settings().theme));
     x::ui::install_keyboard(app);
+
+    while (context.locked()) {
+        bool accepted = false;
+        const QString password = QInputDialog::getText(nullptr, "xtty", QString::fromStdString(texts.get("vault.password")),
+            QLineEdit::Password, {}, &accepted);
+
+        // Cancelled: the window opens with an empty book, which stays untouched
+        if (!accepted) break;
+        if (!context.unlock(password.toStdString()))
+            QMessageBox::warning(nullptr, "xtty", QString::fromStdString(texts.get("vault.wrong")));
+    }
 
     xtty::gui::MainWindow window(context, texts);
     window.show();

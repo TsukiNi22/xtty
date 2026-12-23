@@ -68,3 +68,23 @@ TEST(Panes, OpensAndClosesASession)
     EXPECT_TRUE(panes.close(1));
     EXPECT_FALSE(panes.close(1));
 }
+
+TEST(Panes, GivesEachDurablePaneItsOwnSession)
+{
+    std::vector<x::testkit::FakePty*> started;
+    xtty::session::Panes panes(xtty::session::process_launcher(
+        [](std::string_view) {return std::optional<xtty::host::Host>();},
+        [&started]() {
+            std::unique_ptr<x::testkit::FakePty> pty = std::make_unique<x::testkit::FakePty>();
+            started.push_back(pty.get());
+            return pty;
+        }));
+    xtty::host::Host host = remote();
+
+    host.persist = xtty::host::Persist::Auto;
+    ASSERT_NE(panes.open(1, host, {80, 24}), nullptr);
+    ASSERT_NE(panes.open(2, host, {80, 24}), nullptr);
+    ASSERT_EQ(started.size(), 2U);
+    ASSERT_FALSE(started.back()->options()->arguments.empty());
+    EXPECT_NE(started.back()->options()->arguments.back().find("main-2"), std::string::npos);
+}

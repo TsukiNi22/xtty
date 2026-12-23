@@ -45,6 +45,8 @@ class Panes {
     private:
         std::map<xtty::layout::PaneId, xtty::session::Pane> _panes;
         xtty::session::Launcher _launcher;
+        // ---------- Pre-Function -------- //
+        _nodiscard std::string freeName_(const xtty::layout::PaneId pane, std::string_view host, const std::string& wanted) const;
     public:
         // ---------- Pre-Function -------- //
         // Throws what the launcher throws, nothing is kept then

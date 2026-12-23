@@ -20,6 +20,8 @@ File Description:
 #define _Arguments
 #define _Exception
 #include <utils/utils.hpp>
+#include "xtty/platform/local_socket.hpp"
+#include "xtty/core/session/link.hpp"
 #include "xtty/ui/cli/commands.hpp"
 #include <x/app/doctor/Doctor.hpp>
 #include <x/term/pty/Pty.hpp>
@@ -58,6 +60,15 @@ int doctor_command(xtty::context::Context& context, const xtty::cli::Request& re
     });
     doctor.add("hosts", [&context]() {
         return x::app::CheckResult{x::app::Health::Ok, std::to_string(context.hosts().hosts().size()) + " in " + context.hostsFile().string(), ""};
+    });
+
+    doctor.add("daemon", [&context]() {
+        const bool running = xtty::platform::connect_local(xtty::session::daemon_socket(context.paths())).has_value();
+
+        return x::app::CheckResult{x::app::Health::Ok, running ? "running" : "stopped (started when needed)", ""};
+    });
+    doctor.add("vault", [&context]() {
+        return x::app::CheckResult{x::app::Health::Ok, context.vault().exists() ? "encrypted address book" : "none", ""};
     });
 
     const std::vector<x::app::Finding> findings = doctor.run();

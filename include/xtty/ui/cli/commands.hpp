@@ -40,6 +40,13 @@ _nodiscard int import_command(xtty::context::Context& context, const xtty::cli::
 _nodiscard int keys_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int doctor_command(xtty::context::Context& context, const xtty::cli::Request& request);
 _nodiscard int connect_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int attach_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int sessions_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int kill_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int daemon_command(xtty::context::Context& context, const xtty::cli::Request& request);
+_nodiscard int vault_command(xtty::context::Context& context, const xtty::cli::Request& request);
+// Asks the password of a locked vault; false: still locked
+_nodiscard bool unlock_book(xtty::context::Context& context);
 // The interface asked, or the one that fits
 _nodiscard int open_interface(xtty::context::Context& context, const xtty::cli::Request& request, const std::optional<xtty::host::Host>& host);
 // Writes how to use a command and returns 2
