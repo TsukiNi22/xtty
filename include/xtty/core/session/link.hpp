@@ -22,18 +22,18 @@ File Description:
     //----------------------------------------------------------------//
     /* INCLUDE */
     #define _Attribute
-    #include <utils/utils.hpp>                 // _cold, _hot, _nodiscard
-    #include "../../platform/local_socket.hpp" // xtty::platform::LocalStream
-    #include "protocol.hpp"                    // xtty::session::Frame
-    #include <x/app/settings/access.hpp>       // x::app::Value
-    #include <x/app/paths/Paths.hpp>           // x::app::Paths
-    #include <string_view>                     // std::string_view
-    #include <filesystem>                      // std::filesystem::path
-    #include <functional>                      // std::function
-    #include <optional>                        // std::optional
-    #include <chrono>                          // std::chrono::milliseconds
-    #include <memory>                          // std::unique_ptr
-    #include <mutex>                           // std::mutex
+    #include <utils/utils.hpp>           // _cold, _hot, _nodiscard
+    #include "protocol.hpp"              // xtty::session::Frame
+    #include <x/app/settings/access.hpp> // x::app::Value
+    #include <x/net/socket/Local.hpp>    // x::net::LocalStream
+    #include <x/app/paths/Paths.hpp>     // x::app::Paths
+    #include <string_view>               // std::string_view
+    #include <filesystem>                // std::filesystem::path
+    #include <functional>                // std::function
+    #include <optional>                  // std::optional
+    #include <chrono>                    // std::chrono::milliseconds
+    #include <memory>                    // std::unique_ptr
+    #include <mutex>                     // std::mutex
 
 namespace xtty::session { // namespace start
 
@@ -74,7 +74,7 @@ class ILink {
 // The local socket of the daemon of this computer
 class DaemonLink final: public xtty::session::ILink {
     private:
-        xtty::platform::LocalStream _stream;
+        x::net::LocalStream _stream;
         xtty::session::FrameReader _reader;
         std::mutex _sending;
         bool _closed = false;
@@ -88,7 +88,7 @@ class DaemonLink final: public xtty::session::ILink {
         void send(const x::app::Value& message) override {this->write_(xtty::session::encode_control(message));};
         _nodiscard bool closed(void) const override      {return this->_closed;};
         // ---------- Constructor --------- //
-        explicit DaemonLink(xtty::platform::LocalStream stream): _stream{std::move(stream)} { /* Nothing */ };
+        explicit DaemonLink(x::net::LocalStream stream): _stream{std::move(stream)} { /* Nothing */ };
 };
 
 //----------------------------------------------------------------//

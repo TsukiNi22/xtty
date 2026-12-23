@@ -23,7 +23,7 @@ File Description:
 #include "xtty/core/session/protocol.hpp"
 #include "xtty/core/session/Daemon.hpp"
 #include "xtty/core/ssh/command.hpp"
-#include "xtty/platform/process.hpp"
+#include <x/app/process/stop.hpp>
 #include <x/term/pty/Pty.hpp>
 #include <algorithm>
 #include <iostream>
@@ -41,7 +41,7 @@ static constexpr std::chrono::seconds IDLE_END{30};
 // A client of the local socket
 class LocalPeer final: public xtty::session::IPeer {
     private:
-        xtty::platform::LocalStream _stream;
+        x::net::LocalStream _stream;
         x::net::Loop& _loop;
         bool _broken = false;
         void send_(const std::string& frame);
@@ -51,12 +51,12 @@ class LocalPeer final: public xtty::session::IPeer {
         _hot void output(std::string_view bytes) override;
         void writable(void);
         // ------------ Function ---------- //
-        void control(const x::app::Value& message) override         {this->send_(xtty::session::encode_control(message));};
-        _nodiscard bool congested(void) const override              {return this->_broken || this->_stream.pending() > CONGESTED;};
-        _nodiscard inline bool broken(void) const                   {return this->_broken;};
-        _nodiscard inline xtty::platform::LocalStream& stream(void) {return this->_stream;};
+        void control(const x::app::Value& message) override {this->send_(xtty::session::encode_control(message));};
+        _nodiscard bool congested(void) const override      {return this->_broken || this->_stream.pending() > CONGESTED;};
+        _nodiscard inline bool broken(void) const           {return this->_broken;};
+        _nodiscard inline x::net::LocalStream& stream(void) {return this->_stream;};
         // ---------- Constructor --------- //
-        LocalPeer(xtty::platform::LocalStream stream, x::net::Loop& loop)
+        LocalPeer(x::net::LocalStream stream, x::net::Loop& loop)
         : _stream{std::move(stream)}, _loop{loop}
         { /* Nothing */ };
 };
@@ -256,7 +256,7 @@ void Daemon::wake_(void)
 
 void Daemon::accept_(void)
 {
-    std::optional<xtty::platform::LocalStream> stream = this->_listener.accept();
+    std::optional<x::net::LocalStream> stream = this->_listener.accept();
 
     if (!stream.has_value()) return;
 
@@ -328,13 +328,13 @@ void Daemon::drop_(const xtty::session::PeerId id)
 
 void run_daemon(const std::filesystem::path& socket, const xtty::session::DaemonOptions& options)
 {
-    xtty::platform::catch_stop();
+    x::app::catch_stop();
 
     xtty::session::Daemon daemon(socket, [](void) -> std::unique_ptr<x::term::IPty> {return std::make_unique<x::term::Pty>();}, options);
     std::chrono::milliseconds idle{0};
 
     daemon.start();
-    while (!xtty::platform::wait_stop(STEP) && !daemon.stopping()) {
+    while (!x::app::wait_stop(STEP) && !daemon.stopping()) {
         idle = daemon.idle() && !daemon.listening() ? idle + STEP : std::chrono::milliseconds(0);
         if (!options.keep && idle >= IDLE_END) break;
     }

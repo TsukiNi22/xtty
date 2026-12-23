@@ -22,20 +22,20 @@ File Description:
     //----------------------------------------------------------------//
     /* INCLUDE */
     #define _Attribute
-    #include <utils/utils.hpp>                 // _cold, _hot, _nodiscard
-    #include "../../platform/local_socket.hpp" // xtty::platform::LocalListener
-    #include "../direct/DirectServer.hpp"      // xtty::direct::DirectServer, xtty::direct::ServerConfig
-    #include "Hub.hpp"                         // xtty::session::Hub
-    #include <x/app/log/AuditLog.hpp>          // x::app::AuditLog
-    #include <x/net/loop/Loop.hpp>             // x::net::Loop
-    #include <filesystem>                      // std::filesystem::path
-    #include <functional>                      // std::function
-    #include <optional>                        // std::optional
-    #include <chrono>                          // std::chrono::seconds
-    #include <atomic>                          // std::atomic
-    #include <memory>                          // std::shared_ptr
-    #include <map>                             // std::map
-    #include <set>                             // std::set
+    #include <utils/utils.hpp>            // _cold, _hot, _nodiscard
+    #include "../direct/DirectServer.hpp" // xtty::direct::DirectServer, xtty::direct::ServerConfig
+    #include "Hub.hpp"                    // xtty::session::Hub
+    #include <x/net/socket/Local.hpp>     // x::net::LocalListener
+    #include <x/app/log/AuditLog.hpp>     // x::app::AuditLog
+    #include <x/net/loop/Loop.hpp>        // x::net::Loop
+    #include <filesystem>                 // std::filesystem::path
+    #include <functional>                 // std::function
+    #include <optional>                   // std::optional
+    #include <chrono>                     // std::chrono::seconds
+    #include <atomic>                     // std::atomic
+    #include <memory>                     // std::shared_ptr
+    #include <map>                        // std::map
+    #include <set>                        // std::set
 
 namespace xtty::session { // namespace start
 
@@ -66,7 +66,7 @@ struct DaemonOptions {
 class Daemon {
     private:
         x::net::Loop _loop;
-        xtty::platform::LocalListener _listener;
+        x::net::LocalListener _listener;
         std::atomic<bool> _pumping = false;
         std::atomic<bool> _stopping = false;
         std::atomic<bool> _idle = true;

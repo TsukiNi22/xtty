@@ -20,8 +20,9 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xtty/core/session/link.hpp"
-#include "xtty/platform/process.hpp"
+#include <x/app/process/Command.hpp>
 #include <x/app/paths/files.hpp>
+#include <x/app/paths/Paths.hpp>
 #include <algorithm>
 #include <thread>
 #include <memory>
@@ -75,14 +76,18 @@ std::optional<x::app::Value> ILink::request(const x::app::Value& message, const 
 
 std::unique_ptr<xtty::session::DaemonLink> reach_daemon(const std::filesystem::path& socket, const bool start)
 {
-    std::optional<xtty::platform::LocalStream> stream = xtty::platform::connect_local(socket);
+    std::optional<x::net::LocalStream> stream = x::net::connect_local(socket);
 
     if (!stream.has_value() && start) {
         x::app::make_private_folder(socket.parent_path());
-        xtty::platform::spawn_detached(xtty::platform::own_executable(), {"daemon", "run"});
+        x::app::DetachedOptions options;
+
+        options.folder = socket.root_path(); // holds no folder of the caller
+        options.console = false;             // no window on Windows
+        (void)x::app::start_detached(x::app::executable_path().string(), {"daemon", "run"}, options);
         for (int i = 0; i < 100 && !stream.has_value(); ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(30));
-            stream = xtty::platform::connect_local(socket);
+            stream = x::net::connect_local(socket);
         }
     }
     if (!stream.has_value()) return nullptr;

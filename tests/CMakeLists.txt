@@ -38,10 +38,10 @@ set(SRC
     core/session/viewers.cpp
     core/session/predict.cpp
     core/session/DaemonPty.cpp
+    core/session/link.cpp
     core/notify/NoticeReader.cpp
     core/direct/DirectLink.cpp
     core/vault/Vault.cpp
-    platform/local_socket.cpp
     core/settings/Settings.cpp
 
     # Command line

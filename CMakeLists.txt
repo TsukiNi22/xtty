@@ -46,7 +46,7 @@ set(X_OPTIONAL)
 if(XTTY_GUI)
     set(X_OPTIONAL ui)
 endif()
-find_package(libx 0.6 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS} OPTIONAL_COMPONENTS ${X_OPTIONAL})
+find_package(libx 0.7 CONFIG REQUIRED COMPONENTS ${X_COMPONENTS} OPTIONAL_COMPONENTS ${X_OPTIONAL})
 
 find_program(CCACHE_PROGRAM ccache)
 if(CCACHE_PROGRAM)
@@ -117,18 +117,6 @@ set(SRC_CORE
     src/xtty/core/settings/Settings.cpp
     src/xtty/core/context/Context.cpp
     src/xtty/core/texts/texts.cpp
-)
-
-## Platform: the local socket, the process of the daemon, the raw terminal
-if(WIN32)
-    set(XTTY_PLATFORM windows)
-else()
-    set(XTTY_PLATFORM linux)
-endif()
-list(APPEND SRC_CORE
-    src/xtty/platform/${XTTY_PLATFORM}/local_socket.cpp
-    src/xtty/platform/${XTTY_PLATFORM}/process.cpp
-    src/xtty/platform/${XTTY_PLATFORM}/console.cpp
 )
 
 set(SRC_FRONT

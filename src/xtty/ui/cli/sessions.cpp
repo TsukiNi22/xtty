@@ -23,8 +23,8 @@ File Description:
 #include "xtty/core/session/reports.hpp"
 #include "xtty/core/session/link.hpp"
 #include "xtty/core/ssh/command.hpp"
-#include "xtty/platform/console.hpp"
 #include "xtty/ui/cli/commands.hpp"
+#include <x/term/console.hpp>
 #include <algorithm>
 #include <iostream>
 #include <thread>
@@ -59,7 +59,7 @@ static std::string viewers_title(const std::string& name, const x::app::Value& m
 }
 
 // Writes what the daemon sends until the session ends
-static void show(const std::stop_token stop, xtty::session::DaemonLink& link, xtty::platform::RawConsole& console, xtty::cli::Ending& ending)
+static void show(const std::stop_token stop, xtty::session::DaemonLink& link, x::term::RawConsole& console, xtty::cli::Ending& ending)
 {
     xtty::session::ReportFilter reports;
 
@@ -95,7 +95,7 @@ static int follow(xtty::session::DaemonLink& link, const std::string& name, cons
 {
     std::string message;
     {
-        xtty::platform::RawConsole console;
+        x::term::RawConsole console;
         x::term::Size size = console.size();
         xtty::cli::Ending ending;
 

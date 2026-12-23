@@ -20,11 +20,11 @@ File Description:
 #define _Arguments
 #define _Exception
 #include <utils/utils.hpp>
-#include "xtty/platform/console.hpp"
 #include "xtty/ui/cli/commands.hpp"
 #include <x/security/crypto/bytes.hpp>
 #include <x/app/process/Command.hpp>
 #include <x/app/paths/files.hpp>
+#include <x/term/console.hpp>
 #include <filesystem>
 #include <algorithm>
 #include <iostream>
@@ -47,7 +47,7 @@ bool unlock_book(xtty::context::Context& context)
 {
     if (!context.locked()) return true;
     for (int i = 0; i < ATTEMPTS; ++i) {
-        std::optional<std::string> password = xtty::platform::read_secret("Vault password: ");
+        std::optional<std::string> password = x::term::read_secret("Vault password: ");
 
         if (!password.has_value()) break;
 
@@ -63,8 +63,8 @@ bool unlock_book(xtty::context::Context& context)
 // Asked twice; "" when both do not match
 static std::string new_password(void)
 {
-    std::optional<std::string> first = xtty::platform::read_secret("New password of the vault: ");
-    std::optional<std::string> second = xtty::platform::read_secret("Again: ");
+    std::optional<std::string> first = x::term::read_secret("New password of the vault: ");
+    std::optional<std::string> second = x::term::read_secret("Again: ");
 
     if (!first.has_value() || !second.has_value() || *first != *second) return "";
     x::security::wipe(*second);

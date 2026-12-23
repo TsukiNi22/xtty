@@ -20,10 +20,10 @@ File Description:
 #define _Arguments
 #define _Exception
 #include <utils/utils.hpp>
-#include "xtty/platform/local_socket.hpp"
 #include "xtty/core/session/link.hpp"
 #include "xtty/ui/cli/commands.hpp"
 #include <x/app/doctor/Doctor.hpp>
+#include <x/net/socket/Local.hpp>
 #include <x/term/pty/Pty.hpp>
 #include <filesystem>
 #include <iostream>
@@ -71,7 +71,7 @@ int doctor_command(xtty::context::Context& context, const xtty::cli::Request& re
     });
 
     doctor.add("daemon", [&context]() {
-        const bool running = xtty::platform::connect_local(xtty::session::daemon_socket(context.paths())).has_value();
+        const bool running = x::net::connect_local(xtty::session::daemon_socket(context.paths())).has_value();
 
         return x::app::CheckResult{x::app::Health::Ok, running ? "running" : "stopped (started when needed)", ""};
     });

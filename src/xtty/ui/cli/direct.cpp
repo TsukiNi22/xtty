@@ -24,10 +24,10 @@ File Description:
 #include "xtty/core/direct/DirectLink.hpp"
 #include "xtty/core/session/protocol.hpp"
 #include "xtty/core/session/link.hpp"
-#include "xtty/platform/console.hpp"
 #include "xtty/ui/cli/commands.hpp"
 #include <x/security/pairing/KnownHosts.hpp>
 #include <x/security/pairing/Qr.hpp>
+#include <x/term/console.hpp>
 #include <iostream>
 #include <string>
 
@@ -225,7 +225,7 @@ int login_command(xtty::context::Context& context, const xtty::cli::Request& req
 
     if (!host.has_value()) return failed(name + " is not a direct host (xtty host add <name> <address> --direct)");
 
-    const std::optional<std::string> code = xtty::platform::read_secret("Pairing code: ");
+    const std::optional<std::string> code = x::term::read_secret("Pairing code: ");
 
     if (!code.has_value() || code->empty()) return 1;
 

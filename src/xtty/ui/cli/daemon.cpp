@@ -22,7 +22,6 @@ File Description:
 #include <utils/utils.hpp>
 #include "xtty/core/session/Daemon.hpp"
 #include "xtty/core/session/link.hpp"
-#include "xtty/platform/process.hpp"
 #include "xtty/ui/cli/commands.hpp"
 #include <x/web/assets/serve.hpp>
 #include <web_pack/web.hpp>
@@ -30,6 +29,7 @@ File Description:
     #include <x/app/service/Service.hpp>
 #endif
 #include <x/app/paths/files.hpp>
+#include <x/app/paths/Paths.hpp>
 #include <iostream>
 #include <string>
 #include <memory>
@@ -112,7 +112,7 @@ static int service(const bool enable)
         x::app::Unit description;
 
         description.description = "xtty: durable terminal sessions";
-        description.command = {xtty::platform::own_executable().string(), "daemon", "run", "--keep"};
+        description.command = {x::app::executable_path().string(), "daemon", "run", "--keep"};
         description.wantedBy = "default.target";
         unit.install(description);
         if (!unit.control("enable") || !unit.control("start")) {
