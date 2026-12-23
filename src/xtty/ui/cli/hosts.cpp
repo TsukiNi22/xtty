@@ -131,14 +131,8 @@ int connect_command(xtty::context::Context& context, const xtty::cli::Request& r
     const std::string target = request.word(1);
     if (target.empty()) return xtty::cli::usage_error("xtty connect <host|[user@]address[:port]>");
 
-    std::optional<xtty::host::Host> host = context.hosts().find(target);
-    if (!host.has_value()) {
-        // Not in the book: a destination typed by hand, not saved
-        host = xtty::host::Host{};
-        if (!xtty::host::parse_destination(target, *host))
-            return xtty::cli::usage_error("xtty connect <host|[user@]address[:port]>");
-        host->name = target;
-    }
+    const std::optional<xtty::host::Host> host = xtty::cli::host_named(context, target);
+    if (!host.has_value()) return xtty::cli::usage_error("xtty connect <host|[user@]address[:port]>");
     if (const std::optional<std::string> wrong = xtty::host::check_host(*host)) {
         std::cerr << "xtty: " << *wrong << std::endl;
         return 2;

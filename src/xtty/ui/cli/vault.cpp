@@ -43,14 +43,6 @@ static int failed(const std::string& reason)
     return 1;
 }
 
-static bool confirmed(const std::string& question)
-{
-    std::string answer;
-
-    std::cerr << question << " [y/N] " << std::flush;
-    return std::getline(std::cin, answer) && (answer == "y" || answer == "Y" || answer == "yes");
-}
-
 bool unlock_book(xtty::context::Context& context)
 {
     if (!context.locked()) return true;
@@ -97,10 +89,10 @@ static int create(xtty::context::Context& context)
     return 0;
 }
 
-static int dissolve(xtty::context::Context& context)
+static int dissolve(xtty::context::Context& context, const xtty::cli::Request& request)
 {
     if (!context.vault().content().keys.empty()) return failed("remove the keys of the vault first (xtty vault keys): they exist nowhere else");
-    if (!confirmed("Write the address book unencrypted and remove the vault?")) return 1;
+    if (!xtty::cli::confirmed(request, "Write the address book unencrypted and remove the vault?")) return 1;
     if (!context.vault().content().hosts.empty()) x::app::write_file(context.hostsFile(), context.vault().content().hosts);
     context.vault().destroy();
     return 0;
@@ -169,7 +161,7 @@ int vault_command(xtty::context::Context& context, const xtty::cli::Request& req
         return xtty::cli::usage_error(usage);
     if (!context.vault().exists()) return failed("no vault (xtty vault create)");
     if (!xtty::cli::unlock_book(context)) return failed("the vault stays locked");
-    if (action == "dissolve") return dissolve(context);
+    if (action == "dissolve") return dissolve(context, request);
     if (action == "password") return change_password(context);
     if (action == "load") return load(context, request);
     if (action == "keys") {
@@ -179,7 +171,7 @@ int vault_command(xtty::context::Context& context, const xtty::cli::Request& req
     }
     if (request.word(2).empty()) return xtty::cli::usage_error(usage);
     if (action == "add-key") return add_key(context, request);
-    if (!confirmed("Remove the key " + request.word(2) + " from the vault?")) return 1;
+    if (!xtty::cli::confirmed(request, "Remove the key " + request.word(2) + " from the vault?")) return 1;
     if (!context.vault().removeKey(request.word(2))) return failed("no key of this name");
     return 0;
 }

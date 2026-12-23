@@ -81,6 +81,42 @@ static std::string jump_word(const std::string& name, const xtty::ssh::Lookup& l
     return word;
 }
 
+// -J and its chain, empty without jump hosts
+static std::vector<std::string> jump_arguments(const xtty::host::Host& host, const xtty::ssh::Lookup& lookup)
+{
+    std::string chain;
+
+    for (const std::string& jump: host.jumps)
+        chain += (chain.empty() ? "" : ",") + jump_word(jump, lookup);
+    if (chain.empty()) return {};
+    return {"-J", chain};
+}
+
+std::vector<std::string> sftp_arguments(const xtty::host::Host& host, const xtty::ssh::Lookup& lookup, const bool ask)
+{
+    if (const std::optional<std::string> error = xtty::host::check_host(host)) refuse(*error);
+    if (host.transport != xtty::host::Transport::Ssh) refuse("'" + host.name + "' is not reached by SSH");
+
+    std::vector<std::string> arguments;
+    const bool imported = host.source == xtty::host::Source::SshConfig;
+
+    if (!imported) {
+        if (host.port != 0) arguments.insert(arguments.end(), {"-P", std::to_string(host.port)});
+        if (!host.user.empty()) arguments.insert(arguments.end(), {"-o", "User=" + host.user});
+        const std::vector<std::string> jumps = jump_arguments(host, lookup);
+        arguments.insert(arguments.end(), jumps.begin(), jumps.end());
+        if (!host.identity.empty()) arguments.insert(arguments.end(), {"-i", host.identity});
+    }
+    arguments.insert(arguments.end(), {"-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"});
+    // Before -b, which would forbid it: ssh keeps the first value of an option
+    if (ask) arguments.insert(arguments.end(), {"-o", "BatchMode=no"});
+    arguments.insert(arguments.end(), {"-b", "-", "--"});
+    if (imported) arguments.push_back(host.name);
+    // sftp reads "host:path": an IPv6 address needs its brackets
+    else arguments.push_back(host.address.find(':') != std::string::npos ? "[" + host.address + "]" : host.address);
+    return arguments;
+}
+
 std::vector<std::string> ssh_arguments(const xtty::host::Host& host, const xtty::ssh::Lookup& lookup, const xtty::ssh::SshOptions& options)
 {
     if (const std::optional<std::string> error = xtty::host::check_host(host)) refuse(*error);
@@ -96,12 +132,8 @@ std::vector<std::string> ssh_arguments(const xtty::host::Host& host, const xtty:
     if (!imported) {
         if (host.port != 0) arguments.insert(arguments.end(), {"-p", std::to_string(host.port)});
         if (!host.user.empty()) arguments.insert(arguments.end(), {"-l", host.user});
-        if (!host.jumps.empty()) {
-            std::string chain;
-            for (const std::string& jump: host.jumps)
-                chain += (chain.empty() ? "" : ",") + jump_word(jump, lookup);
-            arguments.insert(arguments.end(), {"-J", chain});
-        }
+        const std::vector<std::string> jumps = jump_arguments(host, lookup);
+        arguments.insert(arguments.end(), jumps.begin(), jumps.end());
         for (const std::string& text: host.forwards) {
             const std::optional<xtty::transfer::Forward> forward = xtty::transfer::parse_forward(text);
             if (!forward.has_value()) refuse("Not a forwarding: " + text);
@@ -114,7 +146,7 @@ std::vector<std::string> ssh_arguments(const xtty::host::Host& host, const xtty:
     // A dead link is noticed, the pane then offers to connect again
     arguments.insert(arguments.end(), {"-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"});
     if (options.forwardsOnly) arguments.insert(arguments.end(), {"-N", "-o", "ExitOnForwardFailure=yes"});
-    else if (!command.empty() || durable) arguments.emplace_back("-t");
+    else if (!options.piped && (!command.empty() || durable)) arguments.emplace_back("-t");
     arguments.emplace_back("--");
     arguments.push_back(imported ? host.name : host.address);
     if (options.forwardsOnly) return arguments;

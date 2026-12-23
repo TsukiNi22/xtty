@@ -117,10 +117,14 @@ void MainWindow::shortcuts_(void)
         }},
         {"Ctrl+Shift+R", [this](void) {this->reconnect_();}},
         {"Ctrl+Shift+H", [this](void) {this->_hosts->focusFilter();}},
-        {"Ctrl+PgUp", [this](void) {
+        {"Ctrl+Shift+B", [this](void) {this->files_();}},
+        {"Ctrl+Shift+P", [this](void) {this->insert_();}},
+        {"Ctrl+Shift+F", [this](void) {this->search_();}},
+        {"Ctrl+Shift+U", [this](void) {this->tunnel_();}},
+        {"Ctrl+Shift+PgUp", [this](void) {
             if (this->_tabs->count() > 0) this->_tabs->setCurrentIndex((this->_tabs->currentIndex() + this->_tabs->count() - 1) % this->_tabs->count());
         }},
-        {"Ctrl+PgDown", [this](void) {
+        {"Ctrl+Shift+PgDown", [this](void) {
             if (this->_tabs->count() > 0) this->_tabs->setCurrentIndex((this->_tabs->currentIndex() + 1) % this->_tabs->count());
         }},
     };
@@ -131,10 +135,10 @@ void MainWindow::shortcuts_(void)
     }
 }
 
-x::ui::TerminalWidget* MainWindow::create_(const xtty::host::Host& host, const xtty::layout::PaneId pane)
+x::ui::TerminalWidget* MainWindow::create_(const xtty::host::Host& host, const xtty::layout::PaneId pane, const xtty::ssh::SshOptions& options)
 {
     try {
-        const std::shared_ptr<x::term::Session> session = this->_panes.open(pane, host, x::term::Size{80, 24});
+        const std::shared_ptr<x::term::Session> session = this->_panes.open(pane, host, x::term::Size{80, 24}, options);
         x::ui::TerminalWidget* widget = new x::ui::TerminalWidget();
 
         widget->setPointSize(this->_context.settings().fontSize);
@@ -168,10 +172,10 @@ void MainWindow::focusPane_(const xtty::layout::PaneId pane)
     it->second->setFocus();
 }
 
-void MainWindow::open(const xtty::host::Host& host)
+void MainWindow::open(const xtty::host::Host& host, const xtty::ssh::SshOptions& options)
 {
     const xtty::layout::PaneId pane = ++this->_last;
-    x::ui::TerminalWidget* widget = this->create_(host, pane);
+    x::ui::TerminalWidget* widget = this->create_(host, pane, options);
 
     if (widget == nullptr) return;
     this->_tabs->setCurrentIndex(this->_tabs->addTab(widget, QString::fromStdString(host.name)));
@@ -305,7 +309,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
     event->accept();
 }
 
-int run_gui(xtty::context::Context& context, const std::optional<xtty::host::Host>& host, int& argc, char** argv)
+int run_gui(xtty::context::Context& context, const std::optional<xtty::host::Host>& host, const xtty::ssh::SshOptions& options, int& argc, char** argv)
 {
     QApplication app(argc, argv);
     const x::design::Texts texts = xtty::texts::make_texts(context.settings().language);
@@ -328,7 +332,7 @@ int run_gui(xtty::context::Context& context, const std::optional<xtty::host::Hos
 
     xtty::gui::MainWindow window(context, texts);
     window.show();
-    if (host.has_value()) window.open(*host);
+    if (host.has_value()) window.open(*host, options);
     return QApplication::exec();
 }
 

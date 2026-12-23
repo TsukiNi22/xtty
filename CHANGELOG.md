@@ -20,3 +20,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Idea document, architecture and roadmap (`docs/dev/`)
 - 0.1.0: terminal and Qt interfaces with tabs and splits, SSH through the system OpenSSH, address book, import of `~/.ssh/config`, keys and ssh-agent listing, `--doctor`, completions
 - 0.2.0: daemon keeping sessions alive (`attach`, `sessions`, `kill`, `daemon` with a systemd user unit), durable local panes, encrypted vault for the address book and imported keys
+- 0.3.0: files of a host through the system `sftp` (`xtty sftp`, browser in the terminal and Qt interfaces), forwardings alone (`xtty tunnel`), snippets with variables (`xtty snippet`), search in the history

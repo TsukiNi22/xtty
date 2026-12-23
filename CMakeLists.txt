@@ -13,7 +13,7 @@ set(TARGET xtty)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++)
 endif()
-project(${TARGET} VERSION 0.2.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.3.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -76,12 +76,16 @@ set(SRC_CORE
     ## SSH and forwards
     src/xtty/core/ssh/command.cpp
     src/xtty/core/transfer/forward.cpp
+    src/xtty/core/transfer/sftp.cpp
+    src/xtty/core/transfer/Browser.cpp
+    src/xtty/core/snippet/Snippet.cpp
 
     ## Sessions and panes
     src/xtty/core/layout/Layout.cpp
     src/xtty/core/layout/Workspace.cpp
     src/xtty/core/session/launch.cpp
     src/xtty/core/session/Panes.cpp
+    src/xtty/core/session/history.cpp
 
     ## Daemon and durable sessions
     src/xtty/core/session/protocol.cpp
@@ -116,7 +120,10 @@ set(SRC_FRONT
     ## Terminal interface
     src/xtty/ui/tty/pane_view.cpp
     src/xtty/ui/tty/HostPicker.cpp
+    src/xtty/ui/tty/SnippetPicker.cpp
+    src/xtty/ui/tty/FileBrowser.cpp
     src/xtty/ui/tty/App.cpp
+    src/xtty/ui/tty/tools.cpp
 
     ## Command line
     src/xtty/ui/cli/Request.cpp
@@ -126,11 +133,15 @@ set(SRC_FRONT
     src/xtty/ui/cli/sessions.cpp
     src/xtty/ui/cli/daemon.cpp
     src/xtty/ui/cli/vault.cpp
+    src/xtty/ui/cli/transfer.cpp
+    src/xtty/ui/cli/snippets.cpp
 )
 
 set(SRC_GUI
     src/xtty/ui/gui/HostPanel.cpp
     src/xtty/ui/gui/MainWindow.cpp
+    src/xtty/ui/gui/FilePanel.cpp
+    src/xtty/ui/gui/tools.cpp
 )
 
 # =========================

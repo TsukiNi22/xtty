@@ -21,9 +21,12 @@ set(SRC
     core/host/ssh_config.cpp
     core/host/keys.cpp
     core/transfer/forward.cpp
+    core/transfer/sftp.cpp
+    core/snippet/Snippet.cpp
     core/ssh/command.cpp
     core/layout/Layout.cpp
     core/session/Panes.cpp
+    core/session/history.cpp
     core/session/protocol.cpp
     core/session/Hub.cpp
     core/session/reports.cpp

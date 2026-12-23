@@ -93,3 +93,37 @@ TEST(SshCommand, QuotesAWordForTheShell)
 {
     EXPECT_EQ(xtty::ssh::shell_quote("it's"), "'it'\\''s'");
 }
+
+TEST(SshCommand, AsksNoTerminalForAReadOutput)
+{
+    xtty::ssh::SshOptions options;
+
+    options.command = "uptime";
+    options.piped = true;
+
+    const std::vector<std::string> words = xtty::ssh::ssh_arguments(web(), nothing, options);
+    EXPECT_FALSE(has(words, "-t"));
+    EXPECT_EQ(words.back(), "uptime");
+}
+
+TEST(SshCommand, BuildsSftpArgumentsInBatchMode)
+{
+    const std::vector<std::string> words = xtty::ssh::sftp_arguments(web(), nothing);
+
+    EXPECT_TRUE(has(words, "-P"));
+    EXPECT_TRUE(has(words, "User=admin"));
+    EXPECT_FALSE(has(words, "BatchMode=no"));
+    ASSERT_GE(words.size(), 3U);
+    EXPECT_EQ(words.back(), "example.org");
+    EXPECT_EQ(words[words.size() - 2], "--");
+}
+
+TEST(SshCommand, BracketsAnIpv6AddressForSftp)
+{
+    xtty::host::Host host = web();
+
+    host.address = "2001:db8::1";
+    EXPECT_EQ(xtty::ssh::sftp_arguments(host, nothing, true).back(), "[2001:db8::1]");
+    host.transport = xtty::host::Transport::Local;
+    EXPECT_ANY_THROW((void)xtty::ssh::sftp_arguments(host, nothing));
+}

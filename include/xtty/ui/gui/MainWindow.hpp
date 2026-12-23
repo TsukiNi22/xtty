@@ -29,6 +29,8 @@ File Description:
     #include <QMainWindow>                      // QMainWindow
     #include <QTabWidget>                       // QTabWidget
     #include <optional>                         // std::optional
+    #include <cstddef>                          // std::size_t
+    #include <string>                           // std::string
     #include <map>                              // std::map
 
 namespace xtty::gui { // namespace start
@@ -45,8 +47,11 @@ class MainWindow: public QMainWindow {
         QTabWidget* _tabs = nullptr;
         xtty::layout::PaneId _focused = 0;
         xtty::layout::PaneId _last = 0;
+        std::string _query; // last searched
+        std::optional<std::size_t> _match; // row of the history found
+        xtty::layout::PaneId _searched = 0; // where it was found
         // ---------- Pre-Function -------- //
-        _nodiscard x::ui::TerminalWidget* create_(const xtty::host::Host& host, const xtty::layout::PaneId pane);
+        _nodiscard x::ui::TerminalWidget* create_(const xtty::host::Host& host, const xtty::layout::PaneId pane, const xtty::ssh::SshOptions& options = {});
         void split_(const Qt::Orientation orientation);
         void close_(const xtty::layout::PaneId pane);
         void reconnect_(void);
@@ -54,13 +59,17 @@ class MainWindow: public QMainWindow {
         void shortcuts_(void);
         void title_(const xtty::layout::PaneId pane);
         void focusPane_(const xtty::layout::PaneId pane);
+        void files_(void);
+        void insert_(void);
+        void search_(void);
+        void tunnel_(void);
     protected:
         // ---------- Pre-Function -------- //
         void closeEvent(QCloseEvent* event) override;
     public:
         // ---------- Pre-Function -------- //
         // In a new tab
-        void open(const xtty::host::Host& host);
+        void open(const xtty::host::Host& host, const xtty::ssh::SshOptions& options = {});
         // ---------- Constructor --------- //
         MainWindow(xtty::context::Context& context, const x::design::Texts& texts, QWidget* parent = nullptr);
 };
@@ -68,7 +77,7 @@ class MainWindow: public QMainWindow {
 //----------------------------------------------------------------//
 /* PROTOTYPE */
 // The graphical interface; host: opened at once. Returns the exit code
-_nodiscard int run_gui(xtty::context::Context& context, const std::optional<xtty::host::Host>& host, int& argc, char** argv);
+_nodiscard int run_gui(xtty::context::Context& context, const std::optional<xtty::host::Host>& host, const xtty::ssh::SshOptions& options, int& argc, char** argv);
 
 } // namespace end
 

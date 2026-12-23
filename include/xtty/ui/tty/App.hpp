@@ -25,10 +25,13 @@ File Description:
     #include <utils/utils.hpp>                 // _nodiscard
     #include "../../core/layout/Workspace.hpp" // xtty::layout::Workspace
     #include "../../core/session/Panes.hpp"    // xtty::session::Panes
+    #include "SnippetPicker.hpp"               // xtty::tty::SnippetPicker
+    #include "FileBrowser.hpp"                 // xtty::tty::FileBrowser
     #include "HostPicker.hpp"                  // xtty::tty::HostPicker
     #include <x/term/tui/Loop.hpp>             // x::term::Loop
     #include <optional>                        // std::optional
     #include <cstddef>                         // std::size_t
+    #include <memory>                          // std::unique_ptr
     #include <string>                          // std::string
     #include <map>                             // std::map
 
@@ -38,7 +41,7 @@ namespace xtty::tty { // namespace start
 /* CLASS */
 class App {
     private:
-        enum class Confirm {None, Close, Quit};
+        enum class Confirm {None, Close, Quit, Search, Tunnel};
         xtty::context::Context& _context;
         const x::design::Texts& _texts;
         x::term::Loop& _loop;
@@ -48,6 +51,12 @@ class App {
         xtty::session::Panes _panes;
         xtty::tty::HostPicker _picker;
         std::map<xtty::layout::PaneId, std::size_t> _scroll; // rows of history shown
+        std::unique_ptr<xtty::tty::FileBrowser> _files; // shown while set
+        std::unique_ptr<xtty::tty::SnippetPicker> _snippets; // shown while set
+        std::optional<xtty::host::Host> _tunnel; // waiting for the answer
+        std::string _query; // last searched
+        std::optional<std::size_t> _match; // row of the history found
+        xtty::layout::PaneId _searched{}; // where it was found
         std::optional<x::term::Dialog> _dialog;
         std::optional<xtty::layout::Split> _split; // how the picked host is opened, nullopt: a new tab
         xtty::tty::App::Confirm _confirm = xtty::tty::App::Confirm::None;
@@ -68,9 +77,17 @@ class App {
         void report_(const std::string& message);
         void drawPanes_(x::term::Grid& grid, std::optional<x::term::Point>& cursor);
         void drawTabs_(x::term::Grid& grid);
+        void files_(void);
+        void search_(void);
+        void find_(const std::string& query);
+        void drawMatch_(x::term::Grid& grid, const x::term::Rect& area, const x::term::Vt& screen, const std::size_t scroll);
+        void tunnel_(void);
+        void openTunnel_(void);
+        // ------------ Function ---------- //
+        inline void insert_(void) {this->_snippets = std::make_unique<xtty::tty::SnippetPicker>(this->_context.snippets(), this->_texts);};
     public:
         // ---------- Pre-Function -------- //
-        void open(const xtty::host::Host& host);
+        void open(const xtty::host::Host& host, const xtty::ssh::SshOptions& options = {});
         void handle(const x::term::Event& event);
         _nodiscard std::optional<x::term::Point> draw(x::term::Grid& grid);
         // Closes the panes whose program ended well
@@ -85,7 +102,7 @@ class App {
 //----------------------------------------------------------------//
 /* PROTOTYPE */
 // Runs on the terminal of this process; host: opened at once instead of the picker. Returns the exit code
-_nodiscard int run_tty(xtty::context::Context& context, const std::optional<xtty::host::Host>& host);
+_nodiscard int run_tty(xtty::context::Context& context, const std::optional<xtty::host::Host>& host, const xtty::ssh::SshOptions& options = {});
 
 } // namespace end
 

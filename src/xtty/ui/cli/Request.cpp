@@ -33,7 +33,7 @@ namespace xtty::cli { // namespace start
 
 // The flags followed by a value: the word after them is not a command
 static constexpr std::array VALUE_FLAGS = {
-    "--completion", "--identity", "--jump", "--forward", "--tag", "--mac", "--command", "--session", "--ttl",
+    "--completion", "--identity", "--jump", "--forward", "--tag", "--mac", "--command", "--session", "--ttl", "--note",
 };
 
 std::string Request::value(std::string_view flag, std::string_view fallback) const
@@ -70,6 +70,8 @@ void set_flags(utils::arguments::ArgParser& parser)
     parser.setFlag("create", {"", "", "create", ""}, {}, "attach: create the session when it does not exist");
     parser.setFlag("keep", {"", "", "keep", ""}, {}, "daemon run: stay when nothing is left to serve");
     parser.setFlag("ttl", {"", "", "ttl", ""}, {{"seconds", true, any}}, "vault load: time the keys stay in the agent");
+    parser.setFlag("note", {"", "", "note", ""}, {{"text", true, any}}, "snippet add: what it is for");
+    parser.setFlag("yes", {"y", "", "yes", ""}, {}, "Do not ask before overwriting or removing");
 }
 
 xtty::cli::Request parse_request(const utils::arguments::ArgParser& parser, const int argc, char** argv)

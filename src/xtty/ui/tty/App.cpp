@@ -72,13 +72,13 @@ void App::pick_(const std::optional<xtty::layout::Split> split)
     this->_picker.open();
 }
 
-void App::open(const xtty::host::Host& host)
+void App::open(const xtty::host::Host& host, const xtty::ssh::SshOptions& options)
 {
     const xtty::layout::PaneId pane = this->_split.has_value() ? this->_workspace.split(*this->_split) : this->_workspace.openTab();
 
     this->_picking = false;
     try {
-        const std::shared_ptr<x::term::Session> session = this->_panes.open(pane, host, this->paneSize_(pane));
+        const std::shared_ptr<x::term::Session> session = this->_panes.open(pane, host, this->paneSize_(pane), options);
         session->listen([this](void) {this->_loop.redraw();});
     } catch (const std::exception& error) {
         (void)this->_workspace.close(pane);
@@ -146,11 +146,14 @@ void App::answer_(const x::term::Event& event)
     if (answer == x::term::Answer::Open) return;
 
     const xtty::tty::App::Confirm confirm = this->_confirm;
+    const std::string value = this->_dialog->value();
     this->_dialog.reset();
     this->_confirm = xtty::tty::App::Confirm::None;
     if (answer != x::term::Answer::Accepted) return;
     if (confirm == xtty::tty::App::Confirm::Close) this->close_(this->_workspace.focused());
     else if (confirm == xtty::tty::App::Confirm::Quit) this->_loop.quit();
+    else if (confirm == xtty::tty::App::Confirm::Search) this->find_(value);
+    else if (confirm == xtty::tty::App::Confirm::Tunnel) this->openTunnel_();
 }
 
 void App::command_(const x::term::Key& key)
@@ -171,7 +174,7 @@ void App::command_(const x::term::Key& key)
         this->_confirm = xtty::tty::App::Confirm::None;
         this->_dialog = x::term::Dialog::text(this->_texts.get("help.title", {{"prefix", this->_context.settings().prefix}}),
             {this->_texts.get("help.tabs"), this->_texts.get("help.splits"), this->_texts.get("help.focus"),
-            this->_texts.get("help.others"), this->_texts.get("help.quit")});
+            this->_texts.get("help.others"), this->_texts.get("help.tools"), this->_texts.get("help.quit")});
         return;
     }
     if (tab == nullptr) return;
@@ -188,6 +191,10 @@ void App::command_(const x::term::Key& key)
     else if (name == "K") tab->resize(xtty::layout::Direction::Up);
     else if (name == "J") tab->resize(xtty::layout::Direction::Down);
     else if (name == "r") this->reconnect_();
+    else if (name == "f") this->files_();
+    else if (name == "i") this->insert_();
+    else if (name == "/") this->search_();
+    else if (name == "t") this->tunnel_();
     else if (name == "u") this->scroll_(this->paneSize_(pane).rows / 2);
     else if (name == "d") this->scroll_(-this->paneSize_(pane).rows / 2);
     else if (name == "x") {
@@ -219,6 +226,7 @@ void App::send_(const x::term::Event& event)
     });
     if (bytes.empty()) return;
     this->_scroll.erase(pane);
+    this->_match.reset();
     found->session->write(bytes);
 }
 
@@ -254,6 +262,19 @@ void App::handle(const x::term::Event& event)
 {
     if (this->_dialog.has_value()) {
         this->answer_(event);
+        return;
+    }
+    if (this->_files) {
+        this->_files->handle(event);
+        if (this->_files->closed()) this->_files.reset();
+        return;
+    }
+    if (this->_snippets) {
+        this->_snippets->handle(event);
+        const std::optional<std::string> command = this->_snippets->command();
+        if (command.has_value() || this->_snippets->cancelled()) this->_snippets.reset();
+        // Typed as a paste, without Enter: the user reads it before it runs
+        if (command.has_value()) this->send_(x::term::Paste{*command});
         return;
     }
     if (this->_picking) {
@@ -311,7 +332,10 @@ void App::drawPanes_(x::term::Grid& grid, std::optional<x::term::Point>& cursor)
 
         found->session->inspect([&size](const x::term::Vt& screen) {size = screen.size();});
         if (size != wanted) found->session->resize(wanted);
-        found->session->inspect([&](const x::term::Vt& screen) {at = xtty::tty::draw_pane(grid, place.area, screen, scroll);});
+        found->session->inspect([&](const x::term::Vt& screen) {
+            at = xtty::tty::draw_pane(grid, place.area, screen, scroll);
+            if (this->_match.has_value() && place.pane == this->_searched) this->drawMatch_(grid, place.area, screen, scroll);
+        });
         if (place.pane == tab->focused()) {
             focused = place.area;
             cursor = at;
@@ -335,7 +359,11 @@ std::optional<x::term::Point> App::draw(x::term::Grid& grid)
     std::optional<x::term::Point> cursor;
 
     this->_size = grid.size();
-    if (this->_picking) {
+    if (this->_files) {
+        cursor = this->_files->draw(grid, this->_theme);
+    } else if (this->_snippets) {
+        cursor = this->_snippets->draw(grid, this->_theme);
+    } else if (this->_picking) {
         cursor = this->_picker.draw(grid, this->_theme);
     } else {
         this->drawTabs_(grid);
@@ -362,7 +390,7 @@ void App::tick(void)
         this->close_(id);
 }
 
-int run_tty(xtty::context::Context& context, const std::optional<xtty::host::Host>& host)
+int run_tty(xtty::context::Context& context, const std::optional<xtty::host::Host>& host, const xtty::ssh::SshOptions& options)
 {
     const x::design::Texts texts = xtty::texts::make_texts(context.settings().language);
 
@@ -377,7 +405,7 @@ int run_tty(xtty::context::Context& context, const std::optional<xtty::host::Hos
     x::term::Loop loop(*terminal, capabilities);
     xtty::tty::App app(context, texts, loop, theme, terminal->size());
 
-    if (host.has_value()) app.open(*host);
+    if (host.has_value()) app.open(*host, options);
     else app.start();
     loop.every(std::chrono::milliseconds(200), [&app](void) {app.tick();});
     try {

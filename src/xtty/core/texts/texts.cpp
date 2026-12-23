@@ -24,7 +24,7 @@ File Description:
 
 namespace xtty::texts { // namespace start
 
-static constexpr std::array<std::array<const char*, 3>, 32> TEXTS = {{
+static constexpr std::array<std::array<const char*, 3>, 55> TEXTS = {{
     // key, English, French
     {"hosts.title", "Hosts", "Hôtes"},
     {"hosts.filter", "Filter", "Filtre"},
@@ -58,6 +58,29 @@ static constexpr std::array<std::array<const char*, 3>, 32> TEXTS = {{
     {"gui.missing", "This build has no graphical interface", "Cette version n'a pas d'interface graphique"},
     {"vault.password", "Vault password", "Mot de passe du coffre"},
     {"vault.wrong", "Wrong password", "Mot de passe incorrect"},
+    {"hint.download", "download", "télécharger"},
+    {"hint.upload", "upload", "envoyer"},
+    {"hint.folder", "new folder", "nouveau dossier"},
+    {"hint.rename", "rename", "renommer"},
+    {"hint.refresh", "refresh", "rafraîchir"},
+    {"hint.up", "parent folder", "dossier parent"},
+    {"hint.close", "close", "fermer"},
+    {"hint.insert", "type it", "le taper"},
+    {"help.tools", "f: files   i: snippet   /: search history   t: tunnel", "f : fichiers   i : extrait   / : chercher dans l'historique   t : tunnel"},
+    {"files.title", "Files of {name}", "Fichiers de {name}"},
+    {"files.busy", "working...", "en cours..."},
+    {"files.upload", "Local file or folder to send", "Fichier ou dossier local à envoyer"},
+    {"files.folder", "Name of the new folder", "Nom du nouveau dossier"},
+    {"files.rename", "New name", "Nouveau nom"},
+    {"files.remove", "Remove {name} from the host?", "Supprimer {name} de l'hôte ?"},
+    {"files.replace", "Replace {name}?", "Remplacer {name} ?"},
+    {"snippets.title", "Snippets", "Extraits"},
+    {"snippets.empty", "No snippet: xtty snippet add <name> <command>", "Aucun extrait : xtty snippet add <nom> <commande>"},
+    {"snippets.value", "Value of {name}", "Valeur de {name}"},
+    {"search.title", "Search the history", "Chercher dans l'historique"},
+    {"search.none", "Not found: {query}", "Introuvable : {query}"},
+    {"tunnel.none", "This host has no forwarding", "Cet hôte n'a aucune redirection"},
+    {"tunnel.exposed", "Reachable by other computers. Open the tunnel?", "Accessible par d'autres ordinateurs. Ouvrir le tunnel ?"},
 }};
 
 x::design::Texts make_texts(std::string_view language)

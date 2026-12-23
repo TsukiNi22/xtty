@@ -40,6 +40,7 @@ struct SshOptions {
     std::string session = "main"; // name of the durable session, when the host asks for one
     std::string command;          // run instead of the shell of the host
     bool forwardsOnly = false;    // no terminal: only the forwardings
+    bool piped = false;           // the output of the command is read: no terminal asked
     std::string identity;         // used instead of the one of the host
 };
 
@@ -47,6 +48,8 @@ struct SshOptions {
 /* PROTOTYPE */
 // The arguments of ssh. Throws InvalidArgument on a host or a forwarding ssh must not get
 _nodiscard std::vector<std::string> ssh_arguments(const xtty::host::Host& host, const xtty::ssh::Lookup& lookup, const xtty::ssh::SshOptions& options = {});
+// The arguments of sftp reading its batch on its input; ask: a password may be typed on the terminal
+_nodiscard std::vector<std::string> sftp_arguments(const xtty::host::Host& host, const xtty::ssh::Lookup& lookup, const bool ask = false);
 // The script run on the server of a durable session: xtty, else tmux, else the shell
 _nodiscard std::string durable_command(std::string_view session);
 // A session name usable in a shell command and as a file name

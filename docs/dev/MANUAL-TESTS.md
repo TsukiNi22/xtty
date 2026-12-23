@@ -22,3 +22,11 @@ What needs a real terminal, screen or server. Use a server of your own.
 4. `xtty daemon enable`, log out and in: `xtty daemon status` says running.
 5. `xtty vault create`, then `xtty` and `xtty -g`: the password is asked; `hosts.json` is gone.
 6. `xtty vault add-key <test key>`, `xtty vault load`, `ssh-add -l` lists it and drops it after the time given.
+
+## Files, tunnels, snippets, history
+1. `xtty sftp <host> ls`, then `get`, `put`, `mkdir`, `rm`: replacing and removing ask first; a name with spaces and `*` stays one file.
+2. `Ctrl+Q` then `f`: browse, take a file (into `~/Downloads`), send one, close during a large transfer: it stops.
+3. Host with a password and no key: the browser says why it cannot open (no prompt inside the interface).
+4. `xtty tunnel <host> L:8080:localhost:80`: the port answers; closing the pane closes it. An exposed forwarding asks first.
+5. `Ctrl+Q` then `i`: the snippet is typed without Enter. `Ctrl+Q` then `/`, twice the same words: older match.
+6. `xtty -g`: `Ctrl+Shift+B`, `+P`, `+F`, `+U` do the same.

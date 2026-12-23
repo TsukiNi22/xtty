@@ -52,7 +52,10 @@ static constexpr const char* DESCRIPTION =
     "  xtty sessions                         the sessions of the daemon\n"
     "  xtty kill <name>                      end a session\n"
     "  xtty daemon run|start|stop|status|enable|disable\n"
-    "  xtty vault status|create|dissolve|password|keys|add-key|remove-key|load";
+    "  xtty vault status|create|dissolve|password|keys|add-key|remove-key|load\n"
+    "  xtty sftp <host> [ls|get|put|mkdir|rm|rmdir|mv] [paths]\n"
+    "  xtty tunnel <host> [L:port:host:port...]  only the forwardings, no shell\n"
+    "  xtty snippet list|add|remove|show|run  the commands kept, {{name:default}} asks a value";
 
 namespace xtty::cli { // namespace start
 
@@ -74,6 +77,9 @@ static constexpr std::array COMMANDS = {
     xtty::cli::CommandEntry{"kill", &xtty::cli::kill_command},
     xtty::cli::CommandEntry{"daemon", &xtty::cli::daemon_command},
     xtty::cli::CommandEntry{"vault", &xtty::cli::vault_command},
+    xtty::cli::CommandEntry{"sftp", &xtty::cli::sftp_command, true},
+    xtty::cli::CommandEntry{"tunnel", &xtty::cli::tunnel_command, true},
+    xtty::cli::CommandEntry{"snippet", &xtty::cli::snippet_command},
 };
 
 int usage_error(std::string_view usage)
@@ -82,7 +88,27 @@ int usage_error(std::string_view usage)
     return 2;
 }
 
-int open_interface(xtty::context::Context& context, const xtty::cli::Request& request, const std::optional<xtty::host::Host>& host)
+bool confirmed(const xtty::cli::Request& request, std::string_view question)
+{
+    std::string answer;
+
+    if (request.has("yes")) return true;
+    std::cerr << question << " [y/N] " << std::flush;
+    return std::getline(std::cin, answer) && (answer == "y" || answer == "Y" || answer == "yes");
+}
+
+std::optional<xtty::host::Host> host_named(const xtty::context::Context& context, const std::string& target)
+{
+    std::optional<xtty::host::Host> host = context.hosts().find(target);
+
+    if (host.has_value()) return host;
+    host = xtty::host::Host{};
+    if (!xtty::host::parse_destination(target, *host)) return std::nullopt;
+    host->name = target;
+    return host;
+}
+
+int open_interface(xtty::context::Context& context, const xtty::cli::Request& request, const std::optional<xtty::host::Host>& host, const xtty::ssh::SshOptions& options)
 {
     x::app::Interface interface = request.common.interface;
 
@@ -91,12 +117,12 @@ int open_interface(xtty::context::Context& context, const xtty::cli::Request& re
     if (interface == x::app::Interface::Tty) {
         // Asked on the plain terminal, before it is taken over; a refusal leaves the book empty
         if (!xtty::cli::unlock_book(context)) std::cerr << "xtty: the vault stays locked" << std::endl;
-        return xtty::tty::run_tty(context, host);
+        return xtty::tty::run_tty(context, host, options);
     }
 
     #if defined(XTTY_GUI)
         int argc = request.argc;
-        return xtty::gui::run_gui(context, host, argc, request.argv);
+        return xtty::gui::run_gui(context, host, options, argc, request.argv);
     #else
         std::cerr << "xtty: " << xtty::texts::make_texts(context.settings().language).get("gui.missing") << std::endl;
         return 1;

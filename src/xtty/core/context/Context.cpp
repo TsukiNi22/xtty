@@ -25,12 +25,14 @@ File Description:
 namespace xtty::context { // namespace start
 
 Context::Context()
-: _paths{"xtty"}, _vault{this->_paths.data() / "vault.json"}, _storage{this->_paths.data() / "hosts.json", this->_vault}, _hosts{this->_storage}
+: _paths{"xtty"}, _vault{this->_paths.data() / "vault.json"}, _storage{this->_paths.data() / "hosts.json", this->_vault}, _hosts{this->_storage},
+    _snippetFile{this->_paths.data() / "snippets.json"}, _snippets{this->_snippetFile}
 { /* Nothing */ }
 
 void Context::load(void)
 {
     this->_settings = xtty::settings::load_settings(this->settingsFile());
+    this->_snippets.load();
     if (!this->locked()) this->_hosts.load();
 }
 
