@@ -11,19 +11,19 @@ permissions:
 
 jobs:
   decide:
-    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.7.0
 
   lint:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.7.0
     with:
       exclude: build,web/vendor
 
   tests:
     needs: decide
     if: needs.decide.outputs.ignore == 'false'
-    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.7.0
     with:
       dependencies: libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel openssl-devel gtest-devel openssh-clients python3
       windows: false
@@ -31,7 +31,7 @@ jobs:
   packages:
     needs: [decide, tests]
     if: needs.decide.outputs.build == 'true'
-    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
     with:
       stable: ${{ needs.decide.outputs.stable }}
       stable-option: XTTY_STABLE_RELEASE
@@ -60,7 +60,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TsukiNi22/libx
-          ref: v0.6.0
+          ref: v0.7.0
           path: .libx
 
       - name: Build the application
@@ -89,13 +89,13 @@ jobs:
   release:
     needs: [packages, android]
     if: github.ref_type == 'tag'
-    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.7.0
     secrets:
       XSUITE_UPDATE_KEY: ${{ secrets.XSUITE_UPDATE_KEY }}
 
   docs:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.7.0
     with:
       exclude: dev

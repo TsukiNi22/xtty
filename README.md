@@ -43,7 +43,7 @@ Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
 | clang | C++20 | `clang` | `clang` |
 | CMake | 3.20 | `cmake` | `cmake` |
 | libutils | 5.0 | `libutils` | from sources |
-| libx | 0.6 | `libx` | from sources |
+| libx | 0.7 | `libx` | from sources |
 | OpenSSL | 3.0 | `openssl-devel` | `libssl-dev` |
 | nlohmann/json | 3 | `json-devel` | `nlohmann-json3-dev` |
 | Python | 3 | `python3` | `python3` |

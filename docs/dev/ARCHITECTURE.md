@@ -14,7 +14,6 @@ xtty/
 │   │   ├── transfer/         SFTP, port forwarding, jump hosts
 │   │   ├── vault/            keys and hosts, encrypted
 │   │   └── snippet/          command library, multi-host input
-│   ├── platform/             linux/, windows/: local socket, service
 │   └── ui/
 │       ├── tty/              terminal front-end
 │       └── gui/              Qt front-end
@@ -27,4 +26,5 @@ xtty/
 | `term` (PTY, VT, TUI widgets) | terminals of `session/` and `ui/tty/` |
 | `security` (pairing, TLS, secret store) | direct mode, base of `vault/` |
 | `net` (server, discovery, exposure) | daemon listener, web client |
-| `app`, `ui`, `web`, `apk` shell, `suite` | settings, audit log, themes, packaging |
+| `app`, `ui`, `web`, `apk` shell, `suite` | settings, audit log, themes, packaging, detached daemon, service |
+| `net`, `term` | local socket of the daemon, raw console |

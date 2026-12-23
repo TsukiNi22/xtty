@@ -25,3 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 0.5.0: links to watch or take over a session (`xtty share`), audit log (`xtty audit`), input typed to several panes, recordings and transcripts in asciinema format (`xtty record`, `replay`), state of the hosts and Wake-on-LAN (`xtty status`, `wake`)
 - 0.6.0: predictive echo on slow links for the durable sessions, in the terminal and Qt interfaces and the web client (`echo.prediction`: auto, always, never)
 - Packages (RPM, DEB, Arch, Windows, APK), CI workflows on the reusable ones of libx, `setup.sh`, `xsuite.toml`, README and HTML documentation (`docs/`)
+
+### Changed
+- libx 0.7.0 required: the local socket, raw console, hidden input, detached daemon and stop signals come from libx (`platform/` removed)
+- Qt window: the history search marks the line found; every paste (menu and middle click included) goes to all the panes typed to, and counts for the local echo
+- Web client: the pairing code of a scanned link comes from the Android shell (`window.xPairingCode`, event `x-pairing-code`), no longer from the address
