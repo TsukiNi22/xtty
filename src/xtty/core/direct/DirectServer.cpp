@@ -25,6 +25,7 @@ File Description:
 #include <x/security/crypto/bytes.hpp>
 #include <x/net/socket/interfaces.hpp>
 #include <x/security/tls/Context.hpp>
+#include <x/net/socket/IpAddress.hpp>
 #include <x/app/system.hpp>
 #include <algorithm>
 #include <utility>
@@ -38,7 +39,8 @@ namespace xtty::direct { // namespace start
 static constexpr std::size_t CONGESTED = 1024 * 1024;
 static constexpr std::size_t CHUNK = 64 * 1024;
 static constexpr std::size_t MAX_VISITORS = 32;
-// Devices not let in yet, from one address: room for a layout that opens all its panes at once
+// Devices not let in yet, from one address. A client waits on one connection at a time (its panes are opened
+// one after the other, a web page has one): room for several clients sharing an address
 static constexpr std::size_t MAX_WAITING_PER_ADDRESS = 8;
 static constexpr std::size_t MAX_TEXT = 64;
 static constexpr std::chrono::milliseconds TICK{50};
@@ -79,6 +81,17 @@ static std::string label(const x::app::Value& message, const char* key)
 
     std::erase_if(text, [](const char c) {return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;});
     return text;
+}
+
+bool has_place(std::string_view address, const std::size_t total, const std::size_t waiting)
+{
+    if (total >= MAX_VISITORS) return false;
+
+    const std::optional<x::net::IpAddress> parsed = x::net::IpAddress::parse(address);
+
+    // This computer: behind a tunnel or a reverse proxy every device comes with this one address
+    if (parsed.has_value() && parsed->isLoopback()) return true;
+    return waiting < MAX_WAITING_PER_ADDRESS;
 }
 
 static x::security::Certificate load_certificate(const std::filesystem::path& folder, const std::vector<std::string>& addresses)
@@ -178,7 +191,7 @@ void DirectServer::upgrade_(const std::shared_ptr<x::net::WebSocket>& socket, co
         return entry.second.state != State::Open && entry.second.attempt.address == address;
     });
 
-    if (this->_visitors.size() >= MAX_VISITORS || static_cast<std::size_t>(waiting) >= MAX_WAITING_PER_ADDRESS) {
+    if (!has_place(address, this->_visitors.size(), static_cast<std::size_t>(waiting))) {
         socket->close(1013, "too many devices");
         return;
     }

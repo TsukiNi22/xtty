@@ -61,6 +61,11 @@ struct ServerConfig {
 using Watchers = std::function<bool(const x::app::Value&)>;
 
 //----------------------------------------------------------------//
+/* PROTOTYPE */
+// Room for one more device: `total` are connected, `waiting` of them are not let in yet and come from `address`
+_cold _nodiscard bool has_place(std::string_view address, const std::size_t total, const std::size_t waiting);
+
+//----------------------------------------------------------------//
 /* CLASS */
 // Lives on the thread of the loop. Every device it lets in gets the shell of the user, nothing else
 class DirectServer {
