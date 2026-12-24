@@ -180,7 +180,8 @@ endif()
 add_executable(${TARGET} src/xtty/main.cpp)
 target_link_libraries(${TARGET} PRIVATE ${TARGET}_front)
 if(WIN32)
-    target_sources(${TARGET} PRIVATE cmake/windows/xtty.rc) # application manifest: UTF-8
+    configure_file(cmake/windows/xtty.rc.in xtty.rc @ONLY) # icon, manifest (UTF-8), version
+    target_sources(${TARGET} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/xtty.rc)
 endif()
 
 # =========================

@@ -1,0 +1,31 @@
+// Resources of xtty.exe: icon, application manifest (UTF-8) and version
+1 ICON "@CMAKE_CURRENT_SOURCE_DIR@/cmake/windows/xtty.ico"
+
+// Resource 1 of type 24 (RT_MANIFEST)
+1 24 "@CMAKE_CURRENT_SOURCE_DIR@/cmake/windows/xtty.manifest"
+
+1 VERSIONINFO
+    FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+    PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+    FILEOS 0x40004L // VOS_NT_WINDOWS32
+    FILETYPE 0x1L // VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "TsukiNi22"
+            VALUE "FileDescription", "SSH client and terminal sessions that survive disconnects"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "InternalName", "xtty"
+            VALUE "LegalCopyright", "Copyright (c) 2026 TsukiNi"
+            VALUE "OriginalFilename", "xtty.exe"
+            VALUE "ProductName", "xtty"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
