@@ -148,6 +148,12 @@ if [[ "$INSTALLER" -eq 1 ]]; then
     VERSION="$(sed -n 's/^project(${TARGET} VERSION \([0-9.]*\) .*/\1/p' "$ROOT/CMakeLists.txt")"
     [[ -n "$VERSION" ]] || die "version not found in CMakeLists.txt"
     # shellcheck disable=SC2086 # MAKENSIS may be a command with its arguments (a wrapper)
-    $MAKENSIS -V2 -DVERSION="$VERSION" -DSOURCE="$DIST" -DOUTFILE="$SETUP" "$ROOT/packaging/windows/xtty.nsi"
+    # What the uninstaller removes: these files only, then the folders left empty (the deepest first)
+    FILES="$OUTPUT/xtty-uninstall.nsh"
+    {
+        (cd "$DIST" && find . ! -type d -printf '%P\n' | sort) | sed 's/\$/$$/g; s|/|\\|g; s/.*/Delete "$INSTDIR\\&"/'
+        (cd "$DIST" && find . -mindepth 1 -type d -printf '%P\n' | sort -r) | sed 's/\$/$$/g; s|/|\\|g; s/.*/RMDir "$INSTDIR\\&"/'
+    } > "$FILES"
+    $MAKENSIS -V2 -DVERSION="$VERSION" -DSOURCE="$DIST" -DFILES="$FILES" -DOUTFILE="$SETUP" "$ROOT/packaging/windows/xtty.nsi"
     echo "bundle_windows: $SETUP ($(du -h "$SETUP" | cut -f1))"
 fi

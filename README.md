@@ -103,7 +103,7 @@ wget -qO- https://raw.githubusercontent.com/TsukiNi22/xtty/main/setup.sh | bash 
 
 Download from the [latest release](https://github.com/TsukiNi22/xtty/releases/latest) and check against `SHA256SUMS` (`Get-FileHash`):
 
-- **Setup:** `xtty-windows-x64-setup.exe` (`/S` for silent) adds `xtty` to the PATH and the Start menu.
+- **Setup:** `xtty-windows-x64-setup.exe` (`/S` silent): PATH, Start menu, own folder.
 - **Portable:** unzip `xtty-windows-x64.zip` and run `xtty.exe` from that folder.
 
 Hosts and settings stay in `%LOCALAPPDATA%\xtty` after an uninstall.

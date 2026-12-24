@@ -6,8 +6,9 @@
 ;
 ; File Description:
 ;;  Windows installer of xtty (NSIS): the files of the bundle, the Start menu shortcut, the folder added to the
-;;  PATH of the machine, Add or remove programs, uninstaller. The hosts and the settings of the user are kept
-;;  makensis -DVERSION=x.y.z -DSOURCE=<bundle folder> -DOUTFILE=<setup.exe> packaging/windows/xtty.nsi
+;;  PATH of the machine, Add or remove programs, uninstaller. The uninstaller removes the installed files only:
+;;  the folder may be chosen by the user. The hosts and the settings of the user are kept
+;;  makensis -DVERSION=x.y.z -DSOURCE=<bundle folder> -DFILES=<list> -DOUTFILE=<setup.exe> packaging/windows/xtty.nsi
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -18,6 +19,9 @@ SetCompressorDictSize 64
 !endif
 !ifndef SOURCE
     !error "SOURCE (folder of the bundle: xtty.exe, its dlls and licenses) is required"
+!endif
+!ifndef FILES
+    !error "FILES (removal of the installed files, made by scripts/bundle_windows.sh) is required"
 !endif
 !ifndef OUTFILE
     !define OUTFILE "xtty-windows-x64-setup.exe"
@@ -31,11 +35,11 @@ SetCompressorDictSize 64
 
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 
 Name "xtty ${VERSION}"
 OutFile "${OUTFILE}"
 InstallDir "$PROGRAMFILES64\xtty"
-InstallDirRegKey HKLM "Software\xtty" "InstallDir"
 RequestExecutionLevel admin
 BrandingText "xtty ${VERSION}"
 VIProductVersion "${VERSION}.0"
@@ -65,11 +69,19 @@ VIAddVersionKey "LegalCopyright" "MIT"
 
 Function .onInit
     ${IfNot} ${RunningX64}
-        MessageBox MB_ICONSTOP "xtty needs a 64 bits Windows."
+        MessageBox MB_ICONSTOP "xtty needs a 64 bits Windows." /SD IDOK
         Abort
     ${EndIf}
     SetRegView 64
     SetShellVarContext all
+
+    ; An update goes where the program is (InstallDirRegKey would read the 32 bits view); /D= still wins
+    ${If} $INSTDIR == "$PROGRAMFILES64\xtty"
+        ReadRegStr $0 HKLM "Software\xtty" "InstallDir"
+        ${If} $0 != ""
+            StrCpy $INSTDIR $0
+        ${EndIf}
+    ${EndIf}
 FunctionEnd
 
 Function un.onInit
@@ -78,9 +90,25 @@ Function un.onInit
 FunctionEnd
 
 Section "xtty"
+    ; Never in a folder which holds something else than xtty
+    ${DirState} "$INSTDIR" $0
+    ${If} $0 == 1
+    ${AndIfNot} ${FileExists} "$INSTDIR\xtty.exe"
+        MessageBox MB_ICONSTOP "$INSTDIR is not empty: choose a folder of its own for xtty." /SD IDOK
+        SetErrorLevel 2
+        Abort
+    ${EndIf}
+
     ; An update: the daemon and the windows hold the files
     nsExec::Exec 'taskkill /F /IM xtty.exe'
     Pop $0
+
+    ; The former version removes its own files first: none of them is left for good
+    ReadRegStr $0 HKLM "Software\xtty" "InstallDir"
+    ${If} $0 == $INSTDIR
+    ${AndIf} ${FileExists} "$INSTDIR\uninstall.exe"
+        ExecWait '"$INSTDIR\uninstall.exe" /S _?=$INSTDIR'
+    ${EndIf}
     SetOutPath "$INSTDIR"
     File /r "${SOURCE}\*"
     File "/oname=xtty.ico" "${ICON}"
@@ -114,8 +142,15 @@ Section "Uninstall"
     nsExec::ExecToLog `powershell -NoProfile -Command "${READ_PATH}; ${WRITE_PATH} ($$p -join ';')"`
     Pop $0
     SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
-    RMDir /r "$SMPROGRAMS\xtty"
-    RMDir /r "$INSTDIR"
+    Delete "$SMPROGRAMS\xtty\xtty.lnk"
+    Delete "$SMPROGRAMS\xtty\Uninstall xtty.lnk"
+    RMDir "$SMPROGRAMS\xtty"
+
+    ; The installed files only, then the folders left empty: a file of the user is never removed
+    !include "${FILES}"
+    Delete "$INSTDIR\xtty.ico"
+    Delete "$INSTDIR\uninstall.exe"
+    RMDir "$INSTDIR"
     DeleteRegKey HKLM "${UNINSTALL_KEY}"
     DeleteRegKey HKLM "Software\xtty"
 SectionEnd
