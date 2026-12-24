@@ -35,7 +35,7 @@ static constexpr std::size_t OUTPUT_LIMIT = 16 * 1024 * 1024; // a folder of som
     throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, reason);
 }
 
-static std::string quoted(std::string_view path)
+static std::string sftp_quoted(std::string_view path)
 {
     const std::optional<std::string> word = xtty::transfer::sftp_quote(path);
 
@@ -189,7 +189,7 @@ std::vector<xtty::transfer::RemoteFile> Sftp::list(std::string_view path) const
 {
     std::string batch = "@ls -lan\n";
 
-    if (!path.empty() && path != ".") batch = "@cd " + quoted(path) + "\n" + batch;
+    if (!path.empty() && path != ".") batch = "@cd " + sftp_quoted(path) + "\n" + batch;
     return xtty::transfer::parse_listing(this->run_(batch));
 }
 
@@ -206,9 +206,9 @@ std::string Sftp::where(void) const
     return output.substr(from, end == std::string::npos ? std::string::npos : end - from);
 }
 
-void Sftp::get(std::string_view remote, const std::filesystem::path& local, const bool folder) const // xstyle: ignore CPP-SINGLE-STATEMENT
+void Sftp::get(std::string_view remote, const std::filesystem::path& local, const bool folder) const // xstyle: ignore CPP-SINGLE-STATEMENT - writes the batch with the static sftp_quoted() of this file
 {
-    (void)this->run_(std::string("@get ") + (folder ? "-R " : "") + "-p " + quoted(remote) + " " + quoted(local.string()) + "\n");
+    (void)this->run_(std::string("@get ") + (folder ? "-R " : "") + "-p " + sftp_quoted(remote) + " " + sftp_quoted(local.string()) + "\n");
 }
 
 void Sftp::put(const std::filesystem::path& local, std::string_view remote) const
@@ -218,22 +218,22 @@ void Sftp::put(const std::filesystem::path& local, std::string_view remote) cons
     if (!std::filesystem::exists(local, error)) refuse("No such file: " + local.string());
 
     const bool folder = std::filesystem::is_directory(local, error);
-    (void)this->run_(std::string("@put ") + (folder ? "-R " : "") + "-p " + quoted(local.string()) + " " + quoted(remote) + "\n");
+    (void)this->run_(std::string("@put ") + (folder ? "-R " : "") + "-p " + sftp_quoted(local.string()) + " " + sftp_quoted(remote) + "\n");
 }
 
-void Sftp::makeFolder(std::string_view path) const // xstyle: ignore CPP-SINGLE-STATEMENT
+void Sftp::makeFolder(std::string_view path) const // xstyle: ignore CPP-SINGLE-STATEMENT - writes the batch with the static sftp_quoted() of this file
 {
-    (void)this->run_("@mkdir " + quoted(path) + "\n");
+    (void)this->run_("@mkdir " + sftp_quoted(path) + "\n");
 }
 
-void Sftp::remove(std::string_view path, const bool folder) const // xstyle: ignore CPP-SINGLE-STATEMENT
+void Sftp::remove(std::string_view path, const bool folder) const // xstyle: ignore CPP-SINGLE-STATEMENT - writes the batch with the static sftp_quoted() of this file
 {
-    (void)this->run_(std::string(folder ? "@rmdir " : "@rm ") + quoted(path) + "\n");
+    (void)this->run_(std::string(folder ? "@rmdir " : "@rm ") + sftp_quoted(path) + "\n");
 }
 
-void Sftp::rename(std::string_view from, std::string_view to) const // xstyle: ignore CPP-SINGLE-STATEMENT
+void Sftp::rename(std::string_view from, std::string_view to) const // xstyle: ignore CPP-SINGLE-STATEMENT - writes the batch with the static sftp_quoted() of this file
 {
-    (void)this->run_("@rename " + quoted(from) + " " + quoted(to) + "\n");
+    (void)this->run_("@rename " + sftp_quoted(from) + " " + sftp_quoted(to) + "\n");
 }
 
 } // namespace end

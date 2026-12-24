@@ -21,6 +21,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xtty/core/snippet/Snippet.hpp"
 #include <x/app/settings/access.hpp>
+#include <x/app/text.hpp>
 #include <algorithm>
 #include <sstream>
 #include <utility>

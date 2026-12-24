@@ -24,7 +24,7 @@ File Description:
 
 namespace xtty::texts { // namespace start
 
-static constexpr std::array<std::array<const char*, 3>, 55> TEXTS = {{
+static constexpr std::array<std::array<const char*, 3>, 66> TEXTS = {{
     // key, English, French
     {"hosts.title", "Hosts", "Hôtes"},
     {"hosts.filter", "Filter", "Filtre"},

@@ -21,9 +21,9 @@ File Description:
     //----------------------------------------------------------------//
     /* INCLUDE */
     #define _Attribute
-    #include <utils/utils.hpp> // _cold, _hot, _nodiscard
-    #include <cstdint>         // xtty::layout::PaneId
-    #include <vector>          // std::vector
+    #include <utils/utils.hpp>             // _cold, _hot, _nodiscard
+    #include "xtty/core/layout/Layout.hpp" // xtty::layout::PaneId
+    #include <vector>                      // std::vector
 
 namespace xtty::snippet { // namespace start
 
