@@ -39,8 +39,66 @@ jobs:
       packages: xtty
       mingw-packages: mingw64-xtty
       mingw-dependencies: mingw64-libx mingw64-openssl mingw64-qt6-qtbase python3
-      windows-bundle: xtty.exe build/xtty-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md
     secrets: inherit
+
+  # The setup and the zip with every DLL: a job of the application until libx has them
+  windows-setup:
+    needs: [decide, tests]
+    if: needs.decide.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/tsukini22/mingw64-ci:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install the dependencies
+        run: dnf install -y mingw64-libx mingw64-openssl mingw64-qt6-qtbase mingw32-nsis python3 zip
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: /github/home/.cache/ccache
+          key: ccache-mingw64-setup-${{ hashFiles('**/*.cpp', '**/*.hpp', '**/CMakeLists.txt') }}
+          restore-keys: |
+            ccache-mingw64-setup-
+
+      - name: Build the setup and the zip
+        run: bash scripts/bundle_windows.sh --installer
+        timeout-minutes: 40
+
+      - name: Upload the setup and the zip
+        uses: actions/upload-artifact@v6
+        with:
+          name: compiled-packages-windows-setup
+          path: |
+            dist/xtty-windows-x64.zip
+            dist/xtty-windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  # On a real Windows: nothing is released when the setup fails there
+  smoke-windows:
+    needs: windows-setup
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Download the setup
+        uses: actions/download-artifact@v7
+        with:
+          name: compiled-packages-windows-setup
+          path: dist
+
+      - name: Install, run, uninstall
+        shell: pwsh
+        run: scripts/smoke_windows.ps1 -Setup "$PWD/dist/xtty-windows-x64-setup.exe"
+        timeout-minutes: 10
 
   # Signed with the key of the repository: without it no APK is built, an update signed by another key is refused
   android:
@@ -87,7 +145,7 @@ jobs:
           retention-days: 1
 
   release:
-    needs: [packages, android]
+    needs: [packages, android, smoke-windows]
     if: github.ref_type == 'tag'
     uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.7.0
     secrets:

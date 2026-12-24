@@ -706,11 +706,12 @@ ctest --test-dir build --output-on-failure</code></pre>
     <tbody>
       <tr><td><code>xtty</code></td><td><span data-lang="en">Program, completions, desktop entry (RPM, DEB, Arch)</span><span data-lang="fr">Programme, complétions, entrée de bureau (RPM, DEB, Arch)</span></td></tr>
       <tr><td><code>mingw64-xtty</code></td><td><span data-lang="en">Windows build in the MinGW sysroot</span><span data-lang="fr">Version Windows dans le sysroot MinGW</span></td></tr>
-      <tr><td><code>xtty-windows-x64.zip</code></td><td><span data-lang="en">Windows program and its DLLs</span><span data-lang="fr">Programme Windows et ses DLL</span></td></tr>
+      <tr><td><code>xtty-windows-x64-setup.exe</code></td><td><span data-lang="en">Windows installer: PATH and Start menu, <code>/S</code> for silent, not signed (SmartScreen warns)</span><span data-lang="fr">Installateur Windows : PATH et menu Démarrer, <code>/S</code> en silencieux, non signé (SmartScreen avertit)</span></td></tr>
+      <tr><td><code>xtty-windows-x64.zip</code></td><td><span data-lang="en">Windows program and its DLLs, portable</span><span data-lang="fr">Programme Windows et ses DLL, portable</span></td></tr>
       <tr><td><code>xtty.apk</code></td><td><span data-lang="en">Android application, built in CI with the signing secret</span><span data-lang="fr">Application Android, construite en CI avec le secret de signature</span></td></tr>
     </tbody>
   </table></div>
-  <p><span data-lang="en"><code>ci.yml</code> calls the reusable workflows of libx: lint, tests on Linux, packages, APK, release and documentation. What only hands can try is listed in <code>docs/dev/MANUAL-TESTS.md</code>.</span><span data-lang="fr"><code>ci.yml</code> appelle les workflows réutilisables de libx : lint, tests Linux, paquets, APK, release et documentation. Ce qui ne se teste qu'à la main est listé dans <code>docs/dev/MANUAL-TESTS.md</code>.</span></p>
+  <p><span data-lang="en"><code>ci.yml</code> calls the reusable workflows of libx: lint, tests on Linux, packages, APK, release and documentation. The setup is installed, run and uninstalled on <code>windows-latest</code> before a release. What only hands can try is listed in <code>docs/dev/MANUAL-TESTS.md</code>.</span><span data-lang="fr"><code>ci.yml</code> appelle les workflows réutilisables de libx : lint, tests Linux, paquets, APK, release et documentation. L'installateur est installé, lancé et désinstallé sur <code>windows-latest</code> avant une release. Ce qui ne se teste qu'à la main est listé dans <code>docs/dev/MANUAL-TESTS.md</code>.</span></p>
 </section>
 
 <nav class="pager" aria-label="Pages">

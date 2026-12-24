@@ -60,7 +60,8 @@ OpenSSH (`ssh`, `sftp`, `ssh-agent`) is needed to run it.
 | --------- | ------- |
 | `xtty` | program, completions, desktop entry |
 | `mingw64-xtty` | Windows build in the MinGW sysroot |
-| `xtty-windows-x64.zip` | Windows program and its DLLs |
+| `xtty-windows-x64-setup.exe` | Windows installer |
+| `xtty-windows-x64.zip` | Windows program and its DLLs, portable |
 | `xtty.apk` | Android application |
 
 ## Quick Setup - 1 (all)
@@ -100,16 +101,23 @@ wget -qO- https://raw.githubusercontent.com/TsukiNi22/xtty/main/setup.sh | bash 
 
 ## Windows
 
-**Install:** download `xtty-windows-x64.zip` from the [latest release](https://github.com/TsukiNi22/xtty/releases/latest), check it against `SHA256SUMS` (`Get-FileHash`), unzip it and run `xtty.exe` from that folder.
+Download from the [latest release](https://github.com/TsukiNi22/xtty/releases/latest) and check against `SHA256SUMS` (`Get-FileHash`):
+
+- **Setup:** `xtty-windows-x64-setup.exe` (`/S` for silent) adds `xtty` to the PATH and the Start menu.
+- **Portable:** unzip `xtty-windows-x64.zip` and run `xtty.exe` from that folder.
+
+Hosts and settings stay in `%LOCALAPPDATA%\xtty` after an uninstall.
 
 > [!NOTE]
-> The program is not signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
+> Neither file is signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
 
 **Cross build from Linux:** MinGW-w64 toolchain, `mingw64-libx*` and the `mingw64-` packages of the [dependencies](#dependencies).
 
 ```bash
 cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
 cmake --build build-win --parallel 4
+
+scripts/bundle_windows.sh --installer   # dist/: zip with every DLL, setup.exe (needs mingw32-nsis)
 ```
 
 **Limits on Windows:**
