@@ -38,6 +38,8 @@ namespace xtty::direct { // namespace start
 static constexpr std::size_t CONGESTED = 1024 * 1024;
 static constexpr std::size_t CHUNK = 64 * 1024;
 static constexpr std::size_t MAX_VISITORS = 32;
+// Devices not let in yet, from one address: room for a layout that opens all its panes at once
+static constexpr std::size_t MAX_WAITING_PER_ADDRESS = 8;
 static constexpr std::size_t MAX_TEXT = 64;
 static constexpr std::chrono::milliseconds TICK{50};
 static constexpr std::chrono::seconds AUTH_TIMEOUT{30};
@@ -170,7 +172,13 @@ void DirectServer::tick_(void)
 
 void DirectServer::upgrade_(const std::shared_ptr<x::net::WebSocket>& socket, const x::net::Request& request)
 {
-    if (this->_visitors.size() >= MAX_VISITORS) {
+    const std::string peer = request.peer.text();
+    const std::string address{x::security::plain_address(peer)};
+    const std::ptrdiff_t waiting = std::ranges::count_if(this->_visitors, [&address](const std::pair<const std::uint64_t, Visitor>& entry) {
+        return entry.second.state != State::Open && entry.second.attempt.address == address;
+    });
+
+    if (this->_visitors.size() >= MAX_VISITORS || static_cast<std::size_t>(waiting) >= MAX_WAITING_PER_ADDRESS) {
         socket->close(1013, "too many devices");
         return;
     }
@@ -178,10 +186,9 @@ void DirectServer::upgrade_(const std::shared_ptr<x::net::WebSocket>& socket, co
     const std::uint64_t id = ++this->_last;
     const std::weak_ptr<bool> alive = this->_alive;
     Visitor& visitor = this->_visitors[id];
-    const std::string address = request.peer.text();
 
     visitor.socket = socket;
-    visitor.attempt.address = std::string(x::security::plain_address(address));
+    visitor.attempt.address = address;
     visitor.timer = this->_loop.after(AUTH_TIMEOUT, [this, id](void) {this->timeout_(id);});
     socket->onText([this, id, alive](std::string_view text) {
         if (!alive.expired()) this->text_(id, text);

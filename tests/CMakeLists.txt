@@ -41,6 +41,7 @@ set(SRC
     core/session/link.cpp
     core/notify/NoticeReader.cpp
     core/direct/DirectLink.cpp
+    core/direct/DirectServer.cpp
     core/vault/Vault.cpp
     core/settings/Settings.cpp
 
