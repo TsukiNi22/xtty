@@ -118,7 +118,7 @@ TEST(DaemonPty, DropsWhatTheReadingThreadWrites)
     answer(*wire, R"({"t":"attached"})");
     pty.start(size_of(80, 24));
     EXPECT_EQ(pty.read(out, std::chrono::milliseconds(1)), 0U);
-    pty.write("\x1b[1;1R"); // xstyle: ignore LU-ANSI
+    pty.write("\x1b[1;1R"); // xstyle: ignore LU-ANSI - test data: the sequence itself is checked
     EXPECT_EQ(wire->typed, "");
 }
 

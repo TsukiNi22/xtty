@@ -41,7 +41,7 @@ static constexpr std::size_t AUDIT_COUNT = 100;
 static constexpr double MAX_SPEED = 100;
 static constexpr double IDLE_LIMIT = 2; // seconds, a longer pause of a replay is cut
 // Modes a recording may have left on the terminal of the user: they are switched off, not styling
-static constexpr std::string_view REPLAY_END = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m\r\n"; // xstyle: ignore LU-ANSI
+static constexpr std::string_view REPLAY_END = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m\r\n"; // xstyle: ignore LU-ANSI - restores the terminal: modes utils::iomanip does not name
 
 // The answer of the daemon, nullopt when it refused (the reason is written)
 static std::optional<x::app::Value> ask_daemon(const xtty::context::Context& context, const x::app::Value& message)

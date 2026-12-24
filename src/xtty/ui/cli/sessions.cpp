@@ -37,7 +37,7 @@ namespace xtty::cli { // namespace start
 static constexpr char DETACH = '\x1c'; // ctrl+backslash
 static constexpr std::chrono::milliseconds WAIT{100};
 // Modes a program may have left on the terminal of the user: they are switched off, not styling
-static constexpr std::string_view RESTORE = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m\r\n"; // xstyle: ignore LU-ANSI
+static constexpr std::string_view RESTORE = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m\r\n"; // xstyle: ignore LU-ANSI - restores the terminal: modes utils::iomanip does not name
 
 //----------------------------------------------------------------//
 /* STRUCT */
