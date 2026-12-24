@@ -28,8 +28,9 @@ jobs:
       dependencies: libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel openssl-devel gtest-devel openssh-clients python3
       windows: false
 
+  # Published only once the setup installs, runs and uninstalls on a real Windows
   packages:
-    needs: [decide, tests]
+    needs: [decide, tests, smoke-windows]
     if: needs.decide.outputs.build == 'true'
     uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
     with:
@@ -79,7 +80,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # On a real Windows: nothing is released when the setup fails there
+  # On a real Windows: nothing is published (packages, release) when the setup fails there
   smoke-windows:
     needs: windows-setup
     runs-on: windows-latest
