@@ -53,6 +53,44 @@ jobs:
       publish: ${{ needs.decide.outputs.build == 'true' }}
     secrets: inherit
 
+  # The manual tests a machine can run alone, on the installed package against a sshd of its own
+  e2e:
+    needs: [decide, packages]
+    if: needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]')
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:44
+    timeout-minutes: 15
+    steps:
+      - name: Install git and OpenSSH
+        run: dnf install -y -q git python3 openssh-clients openssh-server
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Checkout the package source script of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.8.0
+          path: .libx
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: linux-packages-rpm
+          path: .packages
+
+      - name: Install the package
+        run: |
+          bash .libx/ci/scripts/add-package-source.sh
+          dnf install -y -q .packages/*.rpm
+
+      - name: Daemon, vault and SSH end to end
+        env:
+          XTTY_E2E_THROWAWAY: "1"
+        run: python3 scripts/e2e_linux.py
+
   # Signed with the key of the repository: without it no APK is built, an update signed by another key is refused
   android:
     needs: [decide, packages]

@@ -161,6 +161,7 @@ What can only be tried by hand: [MANUAL-TESTS](docs/dev/MANUAL-TESTS.md).
 ### Workflows
 - `ci.yml`: lint, tests, packages, APK, release and documentation
 - `[windows]` in the commit message: packages and APK built and tested, nothing published
+- With the packages: daemon, vault and SSH tried end to end by `scripts/e2e_linux.py`
 
 ### Pre-Release (unstable)
 Tag `vX.Y.Z-pre`, or `[build]` in the commit message.
