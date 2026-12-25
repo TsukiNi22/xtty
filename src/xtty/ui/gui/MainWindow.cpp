@@ -255,7 +255,7 @@ void MainWindow::record_(void)
     this->labels_();
 }
 
-// The terminal of the pane has sent it: the other targets get it encoded for their own program
+// Typed in the terminal of the pane, which sends it after this: the other targets get it encoded for their own program
 void MainWindow::typed_(const xtty::layout::PaneId pane, const x::ui::Typed& typed)
 {
     for (const xtty::layout::PaneId target: this->_broadcast.route(pane)) {
@@ -269,7 +269,7 @@ void MainWindow::typed_(const xtty::layout::PaneId pane, const x::ui::Typed& typ
                 else bytes = typed.pasted ? x::term::encode_paste(typed.text, screen.modes()) : typed.text;
             });
         }
-        // The others are guessed before they are written, from a screen without the echo (this pane has just sent)
+        // Guessed before any write, from a screen without the echo
         this->guess_(target, bytes);
         if (target != pane && !bytes.empty()) state->session->write(bytes);
     }
