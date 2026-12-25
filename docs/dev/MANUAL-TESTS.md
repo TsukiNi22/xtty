@@ -7,15 +7,17 @@ What a unit test or the CI cannot prove: a real screen, server, phone or slow li
 2. `Ctrl+Q` then `b` (`Ctrl+Shift+A` in the window): keys, input method and paste reach every pane listed.
 
 ## SSH
-1. `xtty connect user@server`: OpenSSH asks for an unknown host key; a changed one is refused and said.
-2. Cut the network: the pane ends within about a minute and `r` connects again.
-3. A host with `ProxyJump` after `xtty import`; a FIDO2 `sk-` key asks for its touch.
-4. `xtty sftp`, the file browser and `xtty tunnel` against the server.
+`scripts/e2e_linux.py` (CI) covers the host key asked and refused, `ProxyJump`, `sftp` and `tunnel` against a local `sshd`.
+
+1. Cut the network: the pane ends within about a minute and `r` connects again.
+2. A FIDO2 `sk-` key asks for its touch.
+3. The file browser against a real server.
 
 ## Daemon and vault
-1. `xtty attach --create demo`, run `top`, close the terminal, attach again: the screen is back.
+The same script covers the session that survives its terminal, detach, and a vault key loaded then dropped by `ssh-agent`.
+
+1. `top` in a session, close the terminal, attach again: the full screen is drawn as before.
 2. `xtty daemon enable`, log out and in: `xtty daemon status` says running.
-3. `xtty vault add-key <test key>`, `vault load`: `ssh-add -l` lists it, then drops it after the time given.
 
 ## Direct mode, web client, phone
 1. `xtty pair`: a browser on another computer pairs after `y`; create a session, reload: it is back.
