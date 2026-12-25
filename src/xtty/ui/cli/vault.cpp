@@ -124,12 +124,13 @@ static int load(xtty::context::Context& context, const xtty::cli::Request& reque
 
     for (const xtty::vault::VaultKey& key: context.vault().content().keys) {
         x::app::CommandOptions options;
+        std::string input = key.data.ends_with('\n') ? key.data : key.data + "\n"; // the options only view it
 
-        options.input = key.data.ends_with('\n') ? key.data : key.data + "\n";
+        options.input = input;
 
         const x::app::CommandResult result = x::app::run_command("ssh-add", {"-t", asked, "-"}, options);
 
-        x::security::wipe(options.input);
+        x::security::wipe(input);
         if (result.code == 0) ++loaded;
         else std::cerr << "xtty: ssh-add refused " << key.name << std::endl;
     }
