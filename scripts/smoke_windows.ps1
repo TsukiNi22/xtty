@@ -1,33 +1,25 @@
 <#
 Edition:
-##  24/12/2026 by Tsukini
+##  25/12/2026 by Tsukini
 
 File Name:
 ##  smoke_windows.ps1
 
 File Description:
-##  Test of the setup on a real Windows (CI): silent install, --version, --help, --doctor, an import from a path
-##  with accents, the daemon, a window opening a shell in a ConPTY kept by the daemon, silent uninstall, nothing left
-##  of it. A folder holding something else is refused, a file of the user in the folder outlives the uninstall
+##  What xtty itself does on a real Windows (CI), run by the windows-smoke step of x-packages on the installed
+##  program (SMOKE_EXE): --doctor, an import from a path with accents, the daemon, a window opening a shell in a
+##  ConPTY kept by the daemon. The install, the update and the uninstall are checked by the setup smoke of libx
 #>
-[CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$Setup)
 $ErrorActionPreference = "Stop"
 
-$folder = Join-Path $env:ProgramFiles "xtty"
-$exe = Join-Path $folder "xtty.exe"
-$menu = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\xtty"
-$keys = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\xtty", "HKLM:\Software\xtty"
+$exe = $env:SMOKE_EXE
+if (-not $exe -or -not (Test-Path $exe)) { throw "SMOKE_EXE is not the installed xtty.exe: $exe" }
 # No space in this path: it is written in a command of cmd.exe
 $temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
 $marker = Join-Path $temp "xtty-smoke-marker.txt"
 # Folders of xtty moved to a path with accents and spaces: the runner is left as it was
 $env:XTTY_HOME = Join-Path $temp "xtty éè smoke"
 
-function InPath {
-    $path = (Get-Item "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment").GetValue("Path", "", "DoNotExpandEnvironmentNames")
-    return ($path -split ";") -contains $folder
-}
 function Run([string[]]$Arguments) {
     & $exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "xtty $Arguments failed ($LASTEXITCODE)" }
@@ -38,24 +30,6 @@ function Sessions {
     return @($text | ConvertFrom-Json)
 }
 
-# A folder holding something else is refused, nothing is written there
-$other = Join-Path $temp "xtty smoke occupied"
-New-Item -ItemType Directory -Force $other | Out-Null
-Set-Content -Path (Join-Path $other "keep.txt") -Value "not of xtty"
-$refused = Start-Process -FilePath $Setup -ArgumentList "/S", "/D=$other" -Wait -PassThru
-if ($refused.ExitCode -ne 2) { throw "an occupied folder was not refused ($($refused.ExitCode))" }
-$content = @(Get-ChildItem -Force $other | ForEach-Object Name)
-if (($content -join ",") -ne "keep.txt") { throw "the occupied folder was changed: $($content -join ', ')" }
-if (InPath) { throw "a refused setup changed the PATH" }
-Remove-Item -Recurse -Force $other
-
-# The second run is an update over the first one
-foreach ($run in "install", "update") {
-    $install = Start-Process -FilePath $Setup -ArgumentList "/S" -Wait -PassThru
-    if ($install.ExitCode -ne 0) { throw "the setup failed ($run, $($install.ExitCode))" }
-}
-if (-not (Test-Path $exe)) { throw "not installed: $exe" }
-if (-not (InPath)) { throw "not in the PATH: $folder" }
 Remove-Item -Force -ErrorAction SilentlyContinue $marker
 
 try {
@@ -103,20 +77,6 @@ try {
     Get-Process -Name xtty -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 
-# A file of the user in the folder of xtty: kept, with its folder, and nothing else
-$kept = Join-Path $folder "keep.txt"
-Set-Content -Path $kept -Value "not of xtty"
-Start-Process -FilePath (Join-Path $folder "uninstall.exe") -ArgumentList "/S" -Wait
-# The uninstaller runs from a copy of itself and returns at once: its last step is waited for
-for ($i = 0; $i -lt 60 -and (Test-Path $keys[1]); ++$i) { Start-Sleep -Seconds 1 }
-Start-Sleep -Seconds 2
-$left = @(@($menu) + $keys | Where-Object { Test-Path $_ })
-if ($left) { throw "left after the uninstall: $($left -join ', ')" }
-if (-not (Test-Path $kept)) { throw "the uninstall removed a file which is not of xtty" }
-$content = @(Get-ChildItem -Recurse -Force $folder | ForEach-Object Name)
-if (($content -join ",") -ne "keep.txt") { throw "left in the folder after the uninstall: $($content -join ', ')" }
-Remove-Item -Recurse -Force $folder
-if (InPath) { throw "left in the PATH: $folder" }
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $env:XTTY_HOME, $marker
-Write-Host "setup ok: install, run, ConPTY session, uninstall"
+Write-Host "smoke ok: doctor, import, daemon, ConPTY session"
 exit 0 # else the step takes the code of the last program run (the stopped daemon: 1)

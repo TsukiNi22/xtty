@@ -44,7 +44,7 @@ Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
 | clang | C++20 | `clang` | `clang` |
 | CMake | 3.20 | `cmake` | `cmake` |
 | libutils | 5.0 | `libutils` | from sources |
-| libx | 0.7 | `libx` | from sources |
+| libx | 0.8 | `libx` | from sources |
 | OpenSSL | 3.0 | `openssl-devel` | `libssl-dev` |
 | nlohmann/json | 3 | `json-devel` | `nlohmann-json3-dev` |
 | Python | 3 | `python3` | `python3` |
@@ -106,7 +106,7 @@ Download from the [latest release](https://github.com/TsukiNi22/xtty/releases/la
 - **Setup:** `xtty-windows-x64-setup.exe` (`/S` silent): PATH, Start menu, own folder.
 - **Portable:** unzip `xtty-windows-x64.zip` and run `xtty.exe` from that folder.
 
-Hosts and settings stay in `%LOCALAPPDATA%\xtty` after an uninstall.
+Hosts and settings stay in `%LOCALAPPDATA%\xtty` after an uninstall. Before an update or an uninstall, close xtty and run `xtty daemon stop`: a running program is never stopped by the setup.
 
 > [!NOTE]
 > Neither file is signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
@@ -117,7 +117,10 @@ Hosts and settings stay in `%LOCALAPPDATA%\xtty` after an uninstall.
 cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
 cmake --build build-win --parallel 4
 
-scripts/bundle_windows.sh --installer   # dist/: zip with every DLL, setup.exe (needs mingw32-nsis)
+# zip with every DLL, then setup.exe (mingw32-nsis), with the scripts of a libx checkout
+bash ../libx/ci/scripts/bundle-windows.sh xtty.exe build-win/xtty-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md
+bash ../libx/ci/scripts/make-setup.sh --name xtty --icon cmake/windows/xtty.ico --license LICENSE \
+    --shortcut 'xtty|--gui' --path build-win/xtty-windows-x64.zip
 ```
 
 **Limits on Windows:**
