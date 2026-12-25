@@ -28,10 +28,11 @@ jobs:
       dependencies: libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel openssl-devel gtest-devel openssh-clients python3
       mingw-dependencies: mingw64-libx mingw64-libx-db json-devel mingw64-openssl mingw64-qt6-qtbase python3
 
+  # [windows] in the commit message builds and tests them all, nothing is published
   # Published only once the setup installs, runs and uninstalls on a real Windows (a job of x-packages)
   packages:
     needs: [decide, tests]
-    if: needs.decide.outputs.build == 'true'
+    if: needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]')
     uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.8.0
     with:
       stable: ${{ needs.decide.outputs.stable }}
@@ -49,12 +50,13 @@ jobs:
         path
       windows-smoke: ./scripts/smoke_windows.ps1
       windows-gui: --gui
+      publish: ${{ needs.decide.outputs.build == 'true' }}
     secrets: inherit
 
   # Signed with the key of the repository: without it no APK is built, an update signed by another key is refused
   android:
     needs: [decide, packages]
-    if: needs.decide.outputs.build == 'true'
+    if: needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]')
     runs-on: ubuntu-latest
     env:
       KEYSTORE: ${{ secrets.XTTY_ANDROID_KEYSTORE }}

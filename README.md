@@ -160,6 +160,7 @@ What can only be tried by hand: [MANUAL-TESTS](docs/dev/MANUAL-TESTS.md).
 ## Workflows/Release
 ### Workflows
 - `ci.yml`: lint, tests, packages, APK, release and documentation
+- `[windows]` in the commit message: packages and APK built and tested, nothing published
 
 ### Pre-Release (unstable)
 Tag `vX.Y.Z-pre`, or `[build]` in the commit message.
