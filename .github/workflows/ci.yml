@@ -86,6 +86,10 @@ jobs:
           bash .libx/ci/scripts/add-package-source.sh
           dnf install -y -q .packages/*.rpm
 
+      # The root of a container is locked, which a sshd without PAM refuses even with a key
+      - name: Unlock root for the sshd of the test
+        run: usermod -p '*' root
+
       - name: Daemon, vault and SSH end to end
         env:
           XTTY_E2E_THROWAWAY: "1"

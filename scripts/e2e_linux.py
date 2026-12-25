@@ -281,6 +281,9 @@ def test_ssh(env: dict[str, str], work: Path) -> None:
         client.expect("IDENTIFICATION")
         client.hang_up()
         done("a changed host key is refused and said")
+    except AssertionError:
+        print((work / "sshd.log").read_text(encoding="utf-8")[-3000:], flush=True)
+        raise
     finally:
         server.terminate()
         server.wait(10)
