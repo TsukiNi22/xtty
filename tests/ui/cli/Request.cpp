@@ -50,6 +50,15 @@ TEST(Request, SeparatesWordsFromFlags)
     EXPECT_EQ(request.word(9), "");
 }
 
+TEST(Request, KeepsEveryValueOfARepeatedFlag)
+{
+    const xtty::cli::Request request = request_of({"xtty", "connect", "-J", "a", "--jump=b", "--forward", "D:1", "-f", "D:2", "web"});
+
+    EXPECT_EQ(request.words, (std::vector<std::string>{"connect", "web"}));
+    EXPECT_EQ(request.values("jump"), (std::vector<std::string>{"a", "b"}));
+    EXPECT_EQ(request.values("forward"), (std::vector<std::string>{"D:1", "D:2"}));
+}
+
 TEST(Request, RefusesAnUnknownFlag)
 {
     EXPECT_ANY_THROW((void)request_of({"xtty", "--nope"}));

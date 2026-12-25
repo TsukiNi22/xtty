@@ -20,6 +20,7 @@ File Description:
 #include "xtty/ui/gui/MainWindow.hpp"
 #include "xtty/core/ssh/command.hpp"
 #include "xtty/core/texts/texts.hpp"
+#include "xtty/core/reason.hpp"
 #include <x/ui/widgets/controls.hpp>
 #include <x/ui/widgets/keyboard.hpp>
 #include <x/ui/widgets/basics.hpp>
@@ -170,7 +171,7 @@ x::ui::TerminalWidget* MainWindow::create_(const xtty::host::Host& host, const x
         this->_widgets[pane] = widget;
         return widget;
     } catch (const std::exception& error) {
-        x::ui::show_toast(this, error.what(), x::ui::Tone::Danger, 8000);
+        x::ui::show_toast(this, QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger, 8000);
         return nullptr;
     }
 }
@@ -249,7 +250,7 @@ void MainWindow::record_(void)
             this->_tapes.emplace(pane, std::make_unique<xtty::session::Tape>(found->session,
                 xtty::session::cast_file(this->_context.paths().data() / "recordings", name), name));
         } catch (const std::exception& error) {
-            x::ui::show_toast(this, error.what(), x::ui::Tone::Danger, 8000);
+            x::ui::show_toast(this, QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger, 8000);
         }
     }
     this->labels_();
@@ -426,7 +427,7 @@ void MainWindow::reconnect_(void)
         it->second->clear();
         it->second->follow(this->_panes.reopen(this->_focused, it->second->vt().size()));
     } catch (const std::exception& error) {
-        x::ui::show_toast(this, error.what(), x::ui::Tone::Danger, 8000);
+        x::ui::show_toast(this, QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger, 8000);
     }
 }
 

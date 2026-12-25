@@ -112,7 +112,7 @@ TEST(Sftp, ThrowsWhatSftpSaid)
         sftp.remove("x", false);
         FAIL();
     } catch (const utils::exception::IException& error) {
-        EXPECT_NE(std::string(error.what()).find("Permission denied"), std::string::npos);
+        EXPECT_NE(std::string(error.info()).find("Permission denied"), std::string::npos);
     }
 }
 

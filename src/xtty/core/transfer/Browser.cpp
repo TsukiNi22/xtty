@@ -20,6 +20,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xtty/core/transfer/Browser.hpp"
+#include "xtty/core/reason.hpp"
 
 namespace xtty::transfer { // namespace start
 
@@ -60,7 +61,7 @@ void Browser::run_(const xtty::transfer::BrowserAction& action, const std::strin
         done = action(folder);
         files = this->_sftp.list(done.first);
     } catch (const std::exception& failure) {
-        error = failure.what();
+        error = xtty::reason(failure);
     }
     {
         const std::lock_guard lock(this->_lock);

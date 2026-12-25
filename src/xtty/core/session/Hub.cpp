@@ -22,6 +22,7 @@ File Description:
 #include "xtty/core/session/protocol.hpp"
 #include "xtty/core/session/Hub.hpp"
 #include "xtty/core/ssh/command.hpp"
+#include "xtty/core/reason.hpp"
 #include <algorithm>
 #include <optional>
 #include <chrono>
@@ -222,7 +223,7 @@ void Hub::attach_(Client& client, const x::app::Value& message)
         try {
             this->create_(name, client, message);
         } catch (const std::exception& e) {
-            return refuse(*client.peer, e.what());
+            return refuse(*client.peer, xtty::reason(e));
         }
     }
 
@@ -270,7 +271,7 @@ void Hub::create_(const std::string& name, const Client& client, const x::app::V
         try {
             entry.transcript = std::make_unique<xtty::session::Tape>(entry.session, xtty::session::cast_file(this->_transcripts, name), name);
         } catch (const std::exception& e) {
-            this->note("record", name, e.what());
+            this->note("record", name, xtty::reason(e));
         }
     }
     this->_sessions.emplace(name, std::move(entry));
@@ -317,7 +318,7 @@ void Hub::input(const xtty::session::PeerId id, std::string_view bytes)
     try {
         found->second.session->write(bytes);
     } catch (const utils::exception::IException& e) {
-        refuse(*it->second.peer, e.what());
+        refuse(*it->second.peer, xtty::reason(e));
     }
 }
 

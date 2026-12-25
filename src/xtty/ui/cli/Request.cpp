@@ -31,11 +31,34 @@ File Description:
 
 namespace xtty::cli { // namespace start
 
+// Collected here: the parser keeps the first value of a flag given twice
+static constexpr std::array<std::array<std::string_view, 3>, 3> REPEATABLE = {{
+    {"tag", "--tag", ""}, {"jump", "--jump", "-J"}, {"forward", "--forward", "-f"},
+}};
+
 // The flags followed by a value: the word after them is not a command
 static constexpr std::array VALUE_FLAGS = {
     "--completion", "--identity", "--jump", "--forward", "--tag", "--mac", "--command", "--session", "--ttl", "--note",
     "--speed", "--idle", "--count",
 };
+
+// A repeatable flag with its value stored in the request, i left on the last word read
+static bool repeated_(xtty::cli::Request& request, std::string_view argument, int& i, const int argc, char** argv)
+{
+    for (const auto &[id, longName, shortName]: REPEATABLE) {
+        const bool glued = argument.starts_with(longName) && argument.substr(longName.size()).starts_with('=');
+
+        if (glued) {
+            request.flags[std::string(id)].emplace_back(argument.substr(longName.size() + 1));
+            return true;
+        }
+        if (argument != longName && (shortName.empty() || argument != shortName)) continue;
+        if (i + 1 >= argc) return false; // no value: the parser says it
+        request.flags[std::string(id)].emplace_back(argv[++i]);
+        return true;
+    }
+    return false;
+}
 
 std::string Request::value(std::string_view flag, std::string_view fallback) const
 {
@@ -97,6 +120,7 @@ xtty::cli::Request parse_request(const utils::arguments::ArgParser& parser, cons
             raw = true;
             continue;
         }
+        if (!value && repeated_(request, argument, i, argc, argv)) continue;
         value = !value && std::ranges::find(VALUE_FLAGS, argument) != VALUE_FLAGS.end();
         // The short forms of the value flags
         if (argument == "-i" || argument == "-J" || argument == "-f" || argument == "-s") value = true;

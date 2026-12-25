@@ -19,6 +19,7 @@ File Description:
 
 #include "xtty/core/host/ssh_config.hpp"
 #include "xtty/ui/gui/HostPanel.hpp"
+#include "xtty/core/reason.hpp"
 #include <x/ui/widgets/controls.hpp>
 #include <x/ui/widgets/basics.hpp>
 #include <QInputDialog>
@@ -132,7 +133,7 @@ void HostPanel::add_(void)
         host.persist = this->_context.settings().persist ? xtty::host::Persist::Auto : xtty::host::Persist::None;
         this->_context.hosts().put(host);
     } catch (const std::exception& error) {
-        x::ui::show_toast(this->window(), error.what(), x::ui::Tone::Danger);
+        x::ui::show_toast(this->window(), QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger);
     }
     this->refresh();
 }
@@ -148,7 +149,7 @@ void HostPanel::remove_(void)
     try {
         (void)this->_context.hosts().remove(host->name);
     } catch (const std::exception& error) {
-        x::ui::show_toast(this->window(), error.what(), x::ui::Tone::Danger);
+        x::ui::show_toast(this->window(), QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger);
     }
     this->refresh();
 }
@@ -160,7 +161,7 @@ void HostPanel::import_(void)
         const std::string count = std::to_string(this->_context.hosts().import(import.hosts));
         x::ui::show_toast(this->window(), QString::fromStdString(this->_texts.get("hosts.imported", {{"count", count}})));
     } catch (const std::exception& error) {
-        x::ui::show_toast(this->window(), error.what(), x::ui::Tone::Danger);
+        x::ui::show_toast(this->window(), QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger);
     }
     this->refresh();
 }
@@ -201,7 +202,7 @@ void HostPanel::menu_(const QPoint& at)
         xtty::host::wake(*mac);
         x::ui::show_toast(this->window(), QString::fromStdString(this->_texts.get("wake.sent", {{"name", host->name}})));
     } catch (const std::exception& error) {
-        x::ui::show_toast(this->window(), error.what(), x::ui::Tone::Danger);
+        x::ui::show_toast(this->window(), QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger);
     }
 }
 

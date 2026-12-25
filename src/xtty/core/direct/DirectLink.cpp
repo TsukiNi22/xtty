@@ -21,6 +21,7 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xtty/core/direct/DirectLink.hpp"
+#include "xtty/core/reason.hpp"
 #include <x/security/pairing/KnownHosts.hpp>
 #include <x/security/crypto/bytes.hpp>
 #include <x/app/system.hpp>
@@ -169,7 +170,7 @@ void DirectLink::handshake_(const x::app::Value& message, const xtty::direct::Ta
     try {
         known.remember(key, host);
     } catch (const std::exception& e) {
-        return this->fail_(e.what());
+        return this->fail_(xtty::reason(e));
     }
 
     const std::lock_guard<std::mutex> lock(this->_lock);

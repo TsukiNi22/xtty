@@ -20,6 +20,7 @@ File Description:
 #include "xtty/ui/tty/pane_view.hpp"
 #include "xtty/core/ssh/command.hpp"
 #include "xtty/core/texts/texts.hpp"
+#include "xtty/core/reason.hpp"
 #include "xtty/ui/tty/App.hpp"
 #include <x/term/tui/terminal/capabilities.hpp>
 #include <x/term/tui/terminal/ITerminal.hpp>
@@ -84,7 +85,7 @@ void App::open(const xtty::host::Host& host, const xtty::ssh::SshOptions& option
         session->listen([this](void) {this->_loop.redraw();});
     } catch (const std::exception& error) {
         (void)this->_workspace.close(pane);
-        this->report_(error.what());
+        this->report_(xtty::reason(error));
     }
 }
 
@@ -118,7 +119,7 @@ void App::reconnect_(void)
         this->_tapes.erase(pane);
         this->_predictors.erase(pane);
     } catch (const std::exception& error) {
-        this->report_(error.what());
+        this->report_(xtty::reason(error));
     }
 }
 
@@ -301,7 +302,7 @@ void App::record_(void)
         this->_tapes.emplace(pane, std::make_unique<xtty::session::Tape>(found->session,
             xtty::session::cast_file(this->_context.paths().data() / "recordings", name), name));
     } catch (const std::exception& error) {
-        this->report_(error.what());
+        this->report_(xtty::reason(error));
     }
 }
 

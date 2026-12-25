@@ -21,6 +21,7 @@ File Description:
 #include "xtty/core/session/history.hpp"
 #include "xtty/ui/gui/MainWindow.hpp"
 #include "xtty/ui/gui/FilePanel.hpp"
+#include "xtty/core/reason.hpp"
 #include <x/ui/widgets/controls.hpp>
 #include <x/ui/widgets/basics.hpp>
 #include <x/term/vt/encode.hpp>
@@ -44,7 +45,7 @@ void MainWindow::files_(void)
         panel->setAttribute(Qt::WA_DeleteOnClose);
         panel->show();
     } catch (const std::exception& error) {
-        x::ui::show_toast(this, error.what(), x::ui::Tone::Danger, 8000);
+        x::ui::show_toast(this, QString::fromStdString(xtty::reason(error)), x::ui::Tone::Danger, 8000);
     }
 }
 

@@ -19,6 +19,7 @@ File Description:
 
 #include "xtty/core/host/ssh_config.hpp"
 #include "xtty/ui/tty/HostPicker.hpp"
+#include "xtty/core/reason.hpp"
 #include <x/term/tui/widget/frame.hpp>
 #include <algorithm>
 #include <optional>
@@ -119,7 +120,7 @@ void HostPicker::handle(const x::term::Event& event)
             this->_list.select(0);
         }
     } catch (const std::exception& error) {
-        this->_message = error.what();
+        this->_message = xtty::reason(error);
     }
 }
 

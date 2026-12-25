@@ -19,6 +19,7 @@ File Description:
 
 #include "xtty/core/transfer/forward.hpp"
 #include "xtty/core/session/history.hpp"
+#include "xtty/core/reason.hpp"
 #include "xtty/ui/tty/App.hpp"
 #include <algorithm>
 #include <optional>
@@ -35,7 +36,7 @@ void App::files_(void)
     try {
         this->_files = std::make_unique<xtty::tty::FileBrowser>(this->_context, this->_texts, found->host, [this](void) {this->_loop.redraw();});
     } catch (const std::exception& error) {
-        this->report_(error.what());
+        this->report_(xtty::reason(error));
     }
 }
 

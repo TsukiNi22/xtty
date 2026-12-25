@@ -22,6 +22,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xtty/core/texts/texts.hpp"
 #include "xtty/ui/cli/commands.hpp"
+#include "xtty/core/reason.hpp"
 #include "xtty/ui/tty/App.hpp"
 #if defined(XTTY_GUI)
     #include "xtty/ui/gui/MainWindow.hpp"
@@ -197,7 +198,7 @@ int run(const int argc, char** argv)
         xtty::cli::set_flags(parser);
         return dispatch(parser, xtty::cli::parse_request(parser, argc, argv));
     } catch (const std::exception& error) {
-        std::cerr << "xtty: " << error.what() << std::endl;
+        std::cerr << "xtty: " << xtty::reason(error) << std::endl;
         return 1;
     }
 }

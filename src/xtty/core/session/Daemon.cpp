@@ -23,6 +23,7 @@ File Description:
 #include "xtty/core/session/protocol.hpp"
 #include "xtty/core/session/Daemon.hpp"
 #include "xtty/core/ssh/command.hpp"
+#include "xtty/core/reason.hpp"
 #include <x/app/process/stop.hpp>
 #include <x/term/pty/Pty.hpp>
 #include <algorithm>
@@ -105,7 +106,7 @@ void Daemon::files_(const xtty::session::DaemonOptions& options)
         try {
             (void)log->write(x::app::Level::Info, category, session, message);
         } catch (const std::exception& e) {
-            std::cerr << "xtty: audit log: " << e.what() << std::endl;
+            std::cerr << "xtty: audit log: " << xtty::reason(e) << std::endl;
         }
     });
     (void)xtty::session::prune_casts(transcripts, options.transcriptDays, std::filesystem::file_time_type::clock::now());
@@ -140,7 +141,7 @@ void Daemon::listen_(void)
         this->_listening.store(true);
     } catch (const std::exception& e) {
         this->_direct.reset();
-        this->_directError = e.what();
+        this->_directError = xtty::reason(e);
     }
 }
 
@@ -238,7 +239,7 @@ void Daemon::record_(xtty::session::LocalPeer& peer, const x::app::Value& messag
     try {
         if (!this->_hub.record(name, file)) return fail(peer, "no session named " + name + ", or recorded already");
     } catch (const std::exception& e) {
-        return fail(peer, e.what());
+        return fail(peer, xtty::reason(e));
     }
     peer.control({{"t", "record"}, {"file", file.string()}});
 }

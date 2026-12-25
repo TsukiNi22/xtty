@@ -39,6 +39,7 @@ static std::optional<std::pair<xtty::host::Key, std::string>> parse_public(const
     if (!(stream >> key.type >> blob)) return std::nullopt;
     if (!key.type.starts_with("ssh-") && !key.type.starts_with("sk-") && !key.type.starts_with("ecdsa-")) return std::nullopt;
     std::getline(stream >> std::ws, key.comment);
+    if (key.comment.ends_with('\r')) key.comment.pop_back(); // a file written on Windows
     key.hardware = key.type.starts_with("sk-");
     return std::pair{key, blob};
 }
