@@ -38,7 +38,6 @@ set(SRC
     core/session/viewers.cpp
     core/session/predict.cpp
     core/session/DaemonPty.cpp
-    core/session/link.cpp
     core/notify/NoticeReader.cpp
     core/direct/DirectLink.cpp
     core/direct/DirectServer.cpp
@@ -48,6 +47,10 @@ set(SRC
     # Command line
     ui/cli/Request.cpp
 )
+# Not under wine, which has no local socket (AF_UNIX): link.cpp listens on one (tried on Windows by the smoke of the CI)
+if(NOT WIN32)
+    list(APPEND SRC core/session/link.cpp)
+endif()
 
 add_executable(${TARGET} ${SRC})
 target_include_directories(${TARGET} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

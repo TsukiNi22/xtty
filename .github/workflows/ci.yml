@@ -26,7 +26,7 @@ jobs:
     uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.8.0
     with:
       dependencies: libx libx-db libx-as libx-ui-dev qt6-qtbase-gui json-devel openssl-devel gtest-devel openssh-clients python3
-      windows: false
+      mingw-dependencies: mingw64-libx mingw64-libx-db json-devel mingw64-openssl mingw64-qt6-qtbase python3
 
   # Published only once the setup installs, runs and uninstalls on a real Windows (a job of x-packages)
   packages:

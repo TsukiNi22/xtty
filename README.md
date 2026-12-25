@@ -5,9 +5,6 @@
 
 SSH client and terminal sessions that survive disconnects, for desktop, web and Android.
 
-> [!NOTE]
-> In development: nothing is released yet.
-
 ### Table of Contents
  - [Features](#features)
  - [Dependencies](#dependencies)
@@ -83,7 +80,7 @@ sudo cmake --build build --target install --parallel $(nproc)
 > Setup into `/usr`
 
 > [!WARNING]
-> Fedora, Debian and Arch based distributions only, once the first release is out.
+> Fedora, Debian and Arch based distributions only.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xtty/main/setup.sh | bash -s -- --install
@@ -155,6 +152,8 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON
 cmake --build build --parallel $(nproc)
 ctest --test-dir build --output-on-failure
 ```
+
+The CI also runs them under wine for Windows, without the local socket test.
 
 What can only be tried by hand: [MANUAL-TESTS](docs/dev/MANUAL-TESTS.md).
 
