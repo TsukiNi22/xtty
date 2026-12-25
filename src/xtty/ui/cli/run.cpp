@@ -197,6 +197,10 @@ int run(const int argc, char** argv)
         utils::arguments::ArgParser parser("xtty", DESCRIPTION);
         xtty::cli::set_flags(parser);
         return dispatch(parser, xtty::cli::parse_request(parser, argc, argv));
+    } catch (const utils::exception::IException& error) {
+        if (error.isNone() && error.getCode() == utils::exception::InternalCode::Exit) return 0; // --help: printed, asked to end
+        std::cerr << "xtty: " << xtty::reason(error) << std::endl;
+        return 1;
     } catch (const std::exception& error) {
         std::cerr << "xtty: " << xtty::reason(error) << std::endl;
         return 1;

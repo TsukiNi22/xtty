@@ -19,6 +19,7 @@ File Description:
 
 #define _Arguments
 #include <utils/utils.hpp>
+#include "xtty/ui/cli/commands.hpp"
 #include "xtty/ui/cli/Request.hpp"
 #include <gtest/gtest.h>
 #include <string>
@@ -57,6 +58,20 @@ TEST(Request, KeepsEveryValueOfARepeatedFlag)
     EXPECT_EQ(request.words, (std::vector<std::string>{"connect", "web"}));
     EXPECT_EQ(request.values("jump"), (std::vector<std::string>{"a", "b"}));
     EXPECT_EQ(request.values("forward"), (std::vector<std::string>{"D:1", "D:2"}));
+}
+
+TEST(Request, EndsWellAfterTheHelp)
+{
+    std::string name = "xtty";
+    std::string flag = "--help";
+    std::vector<char*> argv = {name.data(), flag.data()};
+
+    testing::internal::CaptureStdout();
+    const int status = xtty::cli::run(static_cast<int>(argv.size()), argv.data());
+    const std::string printed = testing::internal::GetCapturedStdout();
+
+    EXPECT_EQ(status, 0);
+    EXPECT_NE(printed.find("ENVIRONMENT"), std::string::npos);
 }
 
 TEST(Request, RefusesAnUnknownFlag)
