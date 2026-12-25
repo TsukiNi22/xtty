@@ -40,17 +40,6 @@ bool is_session_name(std::string_view name)
     return std::ranges::all_of(name, [](const char c) {return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '-' || c == '_';});
 }
 
-std::string shell_quote(std::string_view word)
-{
-    std::string quoted = "'";
-
-    for (const char c: word) {
-        if (c == '\'') quoted += "'\\''";
-        else quoted += c;
-    }
-    return quoted + "'";
-}
-
 std::string durable_command(std::string_view session)
 {
     if (!xtty::ssh::is_session_name(session))

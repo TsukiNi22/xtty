@@ -28,6 +28,7 @@ File Description:
 #endif
 #include <x/term/tui/terminal/ITerminal.hpp>
 #include <x/app/cli/completion.hpp>
+#include <x/app/system.hpp>
 #include <functional>
 #include <iostream>
 #include <optional>
@@ -150,6 +151,7 @@ int open_interface(xtty::context::Context& context, const xtty::cli::Request& re
 
     #if defined(XTTY_GUI)
         int argc = request.argc;
+        x::app::release_console(); // Windows: started from the Start menu, the console made for it is closed
         return xtty::gui::run_gui(context, host, options, argc, request.argv);
     #else
         std::cerr << "xtty: " << xtty::texts::make_texts(context.settings().language).get("gui.missing") << std::endl;

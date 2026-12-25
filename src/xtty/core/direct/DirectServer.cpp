@@ -317,7 +317,6 @@ void DirectServer::welcome_(Visitor& visitor, const bool trust)
     device.kind = visitor.kind;
     device.os = visitor.os;
     device.address = visitor.attempt.address;
-    if (this->_config.approval == x::security::Approval::Never) device.trusted = true;
 
     const x::app::Value record = this->_auth.admit(visitor.decision, device);
 

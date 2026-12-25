@@ -89,11 +89,6 @@ TEST(SshCommand, RefusesADirectHostAndAWrongSession)
     EXPECT_TRUE(xtty::ssh::is_session_name("main"));
 }
 
-TEST(SshCommand, QuotesAWordForTheShell)
-{
-    EXPECT_EQ(xtty::ssh::shell_quote("it's"), "'it'\\''s'");
-}
-
 TEST(SshCommand, AsksNoTerminalForAReadOutput)
 {
     xtty::ssh::SshOptions options;

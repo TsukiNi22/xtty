@@ -54,8 +54,6 @@ _nodiscard std::vector<std::string> sftp_arguments(const xtty::host::Host& host,
 _nodiscard std::string durable_command(std::string_view session);
 // A session name usable in a shell command and as a file name
 _nodiscard bool is_session_name(std::string_view name);
-// One word of a POSIX shell
-_nodiscard std::string shell_quote(std::string_view word);
 
 } // namespace end
 
