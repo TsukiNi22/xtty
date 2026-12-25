@@ -62,6 +62,8 @@ using Watchers = std::function<bool(const x::app::Value&)>;
 
 //----------------------------------------------------------------//
 /* PROTOTYPE */
+// What a device tells about itself, as a list can show it: printable, at most 64 bytes of whole characters
+_cold _nodiscard std::string device_label(std::string_view text);
 // Room for one more device: `total` are connected, `waiting` of them are not let in yet and come from `address`
 _cold _nodiscard bool has_place(std::string_view address, const std::size_t total, const std::size_t waiting);
 

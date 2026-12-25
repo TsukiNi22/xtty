@@ -74,13 +74,32 @@ void DirectPeer::output(std::string_view bytes)
         this->_socket->sendBinary(bytes.substr(at, CHUNK));
 }
 
-// What a device tells about itself, cut to what a list can show
-static std::string label(const x::app::Value& message, const char* key)
+// Bytes of the UTF-8 character which starts with `lead` (1 for a byte which starts none)
+static std::size_t character_length(const unsigned char lead)
 {
-    std::string text = xtty::session::text_member(message, key).substr(0, MAX_TEXT);
+    if ((lead & 0xE0) == 0xC0) return 2;
+    if ((lead & 0xF0) == 0xE0) return 3;
+    if ((lead & 0xF8) == 0xF0) return 4;
+    return 1;
+}
 
-    std::erase_if(text, [](const char c) {return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;});
-    return text;
+std::string device_label(std::string_view text)
+{
+    std::string result;
+
+    for (std::size_t at = 0; at < text.size();) {
+        const unsigned char lead = static_cast<unsigned char>(text[at]);
+        const std::string_view character = text.substr(at, character_length(lead));
+        // C0, DEL and C1 (U+0080 to U+009F) are not printed
+        const bool control = lead < 0x20 || lead == 0x7F
+            || (lead == 0xC2 && character.size() > 1 && static_cast<unsigned char>(character[1]) < 0xA0);
+
+        at += character.size();
+        if (control) continue;
+        if (result.size() + character.size() > MAX_TEXT) break; // never cut inside a character
+        result += character;
+    }
+    return result;
 }
 
 bool has_place(std::string_view address, const std::size_t total, const std::size_t waiting)
@@ -249,7 +268,7 @@ void DirectServer::text_(const std::uint64_t id, std::string_view text)
 
 void DirectServer::hello_(const std::uint64_t id, Visitor& visitor, const x::app::Value& message)
 {
-    visitor.attempt.device = label(message, "device");
+    visitor.attempt.device = xtty::direct::device_label(xtty::session::text_member(message, "device"));
 
     if (const std::optional<std::string> reason = this->_auth.refusal(visitor.attempt.address, visitor.attempt.device))
         return this->deny_(visitor, *reason);
@@ -257,9 +276,9 @@ void DirectServer::hello_(const std::uint64_t id, Visitor& visitor, const x::app
     visitor.attempt.clientNonce = x::security::from_base64(xtty::session::text_member(message, "nonce")).value_or(x::security::Bytes{});
     if (visitor.attempt.clientNonce.size() < 16) return this->deny_(visitor, "not a client of this version");
     visitor.attempt.serverNonce = x::security::HostAuth::nonce();
-    visitor.name = label(message, "name");
-    visitor.kind = label(message, "kind");
-    visitor.os = label(message, "os");
+    visitor.name = xtty::direct::device_label(xtty::session::text_member(message, "name"));
+    visitor.kind = xtty::direct::device_label(xtty::session::text_member(message, "kind"));
+    visitor.os = xtty::direct::device_label(xtty::session::text_member(message, "os"));
 
     x::app::Value challenge = this->_auth.challenge(visitor.attempt, 1);
 
